@@ -233,6 +233,19 @@ const AREAS = {
   'Yissel Mejia':'Matemática (1.º, 3.º y 4.º)',
   'Yossy Alfonso':'Matemática y Matemática Financiera (4.º a 6.º)'
 };
+const PRIMARY = {
+  'Angela Yuden':['Educación Artística','Ciencias Sociales','Formación Humana / Valores'],
+  'Enyer Guerrero':['Ciencias Naturales','Ciencias Sociales'],
+  'Esther Noemi Abreu Bart':['Lengua Española','Educación Artística','Optativa / Humanidades'],
+  'Nercy Marisol Jimenez':['Lengua Española','Educación Artística'],
+  'Noemi Cruz Beras':['Ciencias Sociales'],
+  'Richard De Castro':['Inglés / Lenguas Extranjeras'],
+  'Rosangelica Garcia Maldonado':['Inglés / Lenguas Extranjeras','Ciencias Sociales','Optativa / Humanidades'],
+  'Santa D.Guerrero':['Química','Física','Ciencias Naturales','Biología'],
+  'Yefry Frias':['Educación Física'],
+  'Yissel Mejia':['Matemática'],
+  'Yossy Alfonso':['Matemática','Matemática Financiera']
+};
 const TEACHERS = Object.keys(AUDIT).sort();
 const PM = window.AUDIT_PM || {};
 let selectedTeacher = null;
@@ -254,15 +267,35 @@ function pairFilter(p){
 }
 /** Filas del docente según los filtros del encabezado (año, periodo, mes, curso y asignatura). */
 function rowsFor(t){
+  let rows;
   if(window.AUDIT_PM){
-    return (PM[t]||[]).filter(m =>
+    rows = (PM[t]||[]).filter(m =>
       (!val('fYear')||m.Year===val('fYear')) &&
       (!val('fPeriod')||m.Period===val('fPeriod')) &&
       (!val('fMonth')||m.Month===val('fMonth')) &&
       (!val('fCourse')||m.Course===val('fCourse')) &&
       (!val('fSubject')||m.Subject===val('fSubject')));
+  } else {
+    rows = (AUDIT[t].Months||[]).filter(monthFilter).map(m=>({ Year:m.Year, Period:m.Period, Month:m.Month, Course:'', Subject:'', Files:m.Files, Planning:m.Planning, Resources:m.Resources, Instruments:m.Instruments, Results:m.Results, Evidence:m.Evidence||0 }));
   }
-  return (AUDIT[t].Months||[]).filter(monthFilter).map(m=>({ Year:m.Year, Period:m.Period, Month:m.Month, Course:'', Subject:'', Files:m.Files, Planning:m.Planning, Resources:m.Resources, Instruments:m.Instruments, Results:m.Results, Evidence:m.Evidence||0 }));
+  const pri = PRIMARY[t];
+  if(pri && !val('fSubject')){
+    const allowed = Array.isArray(pri) ? pri : [pri];
+    const f = rows.filter(r=>allowed.includes(r.Subject));
+    rows = f.length ? f : rows.map(r=>({ ...r, Subject: allowed[0] }));
+  }
+  return rows;
+}
+/** Pares curso/asignatura del docente, limitados a su asignatura/área real. */
+function pairsFor(t){
+  let arr = (((CS[t]&&CS[t].Pairs)||[])).filter(pairFilter);
+  const pri = PRIMARY[t];
+  if(pri && !val('fSubject')){
+    const allowed = Array.isArray(pri) ? pri : [pri];
+    const f = arr.filter(p=>allowed.includes(p.Subject));
+    arr = f.length ? f : arr.map(p=>({ ...p, Subject: allowed[0] }));
+  }
+  return arr;
 }
 function teacherHasRows(t){ if(!anyRowFilter()) return true; return rowsFor(t).length > 0; }
 function filteredTeachers(){
@@ -270,9 +303,8 @@ function filteredTeachers(){
   return TEACHERS.filter(t => (!lvl || AUDIT[t].Scores.Level === lvl) && teacherHasRows(t));
 }
 function activeTeachers(){
-  const f = filteredTeachers();
-  if(selectedTeacher && f.includes(selectedTeacher)) return [selectedTeacher];
-  return f;
+  if(selectedTeacher) return [selectedTeacher];
+  return filteredTeachers();
 }
 
 function init(){
@@ -281,7 +313,9 @@ function init(){
   const courses = new Set(), subjects = new Set();
   TEACHERS.forEach(t => {
     const c = (CS[t]&&CS[t].Courses)||[]; c.forEach(x=>courses.add(x.Course));
-    const s = (CS[t]&&CS[t].Subjects)||[]; s.forEach(x=>subjects.add(x.Subject));
+    const pri = PRIMARY[t];
+    const allowed = pri ? (Array.isArray(pri) ? pri : [pri]) : null;
+    const s = (CS[t]&&CS[t].Subjects)||[]; s.forEach(x=>{ if(!allowed || allowed.includes(x.Subject)) subjects.add(x.Subject); });
   });
   TEACHERS.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; $('fTeacher').appendChild(o); });
   [...years].sort().forEach(y=>{ const o=document.createElement('option'); o.value=y; o.textContent=y; $('fYear').appendChild(o); });
@@ -328,7 +362,7 @@ function renderKPIs(){
 }
 
 function renderRanking(){
-  const ts = filteredTeachers();
+  const ts = activeTeachers();
   const active = pairsActive();
   const rows = ts.map(t=>{
     if(active){ const r=rowsFor(t); const v=sum(r,x=>x.Planning)+sum(r,x=>x.Resources)+sum(r,x=>x.Instruments)+sum(r,x=>x.Results); return {t, v}; }
@@ -401,14 +435,14 @@ function renderCoverage(){
     datasets=[mk('Planificación','Planning','#0A1F2B'),mk('Recursos','Resources','#0095C8'),mk('Instrumentos','Instruments','#6A4C93'),mk('Resultados','Results','#1E8E3E')];
     title='Cobertura por curso / asignatura (filtro)';
   } else if(selectedTeacher){
-    const rows = (((CS[selectedTeacher]&&CS[selectedTeacher].Pairs)||[]).filter(pairFilter)).slice().sort((a,b)=>b.Resources-a.Resources).slice(0,10);
+    const rows = pairsFor(selectedTeacher).slice().sort((a,b)=>b.Resources-a.Resources).slice(0,10);
     labels = rows.map(p=>p.Course+' · '+p.Subject);
     const mk=(label,key,color)=>({label,data:rows.map(r=>r[key]),backgroundColor:color,borderRadius:4});
     datasets=[mk('Planificación','Planning','#0A1F2B'),mk('Recursos','Resources','#0095C8'),mk('Instrumentos','Instruments','#6A4C93'),mk('Resultados','Results','#1E8E3E')];
     title='Cursos y asignaturas del docente';
   } else {
     const by={};
-    ts.forEach(t=>(((CS[t]&&CS[t].Pairs)||[]).filter(pairFilter)).forEach(p=>{
+    ts.forEach(t=>pairsFor(t).forEach(p=>{
       if(!by[p.Course]) by[p.Course]={Course:p.Course,Planning:0,Resources:0,Instruments:0,Results:0};
       by[p.Course].Planning+=Number(p.Planning)||0; by[p.Course].Resources+=Number(p.Resources)||0; by[p.Course].Instruments+=Number(p.Instruments)||0; by[p.Course].Results+=Number(p.Results)||0;
     }));
@@ -427,7 +461,7 @@ function renderCoverage(){
 }
 
 function renderTable(){
-  const ts = filteredTeachers().sort((a,b)=>AUDIT[b].Scores.Total-AUDIT[a].Scores.Total);
+  const ts = activeTeachers().sort((a,b)=>AUDIT[b].Scores.Total-AUDIT[a].Scores.Total);
   const tb = $('teacherTable').querySelector('tbody');
   tb.innerHTML = ts.map((t,i)=>{
     const a=AUDIT[t], s=a.Scores;
@@ -455,13 +489,17 @@ function renderDetail(){
     el.innerHTML = `<div class="card-title">Detalle del docente</div><p class="muted">Seleccione un docente en la tabla o en el filtro para ver su puntaje, dimensiones, herramientas, cursos, asignaturas y meses.</p>`;
     return;
   }
-  const t=selectedTeacher, a=AUDIT[t], s=a.Scores, csd=CS[t]||{};
+  const t=selectedTeacher, a=AUDIT[t], s=a.Scores;
   const tools=(a.Tools||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">Sin herramientas documentadas</span>';
-  const months=(a.Months||[]).slice().sort((x,y)=>{ const d=MONTHS.indexOf(x.Month)-MONTHS.indexOf(y.Month); return d!==0?d:String(x.Year).localeCompare(String(y.Year)); });
+  const pp = pairsFor(t);
+  const aggBy = (keyFn) => { const m={}; pp.forEach(p=>{ const k=keyFn(p); if(!m[k]) m[k]={Key:k,Files:0,Planning:0,Resources:0,Instruments:0,Results:0}; m[k].Files+=Number(p.Files)||0; m[k].Planning+=Number(p.Planning)||0; m[k].Resources+=Number(p.Resources)||0; m[k].Instruments+=Number(p.Instruments)||0; m[k].Results+=Number(p.Results)||0; }); return Object.values(m).sort((x,y)=>y.Files-x.Files); };
+  const courses=aggBy(p=>p.Course).map(c=>`<tr><td>${esc(c.Key)}</td><td class="num">${c.Files}</td><td class="num">${c.Planning}</td><td class="num">${c.Resources}</td><td class="num">${c.Instruments}</td><td class="num">${c.Results}</td></tr>`).join('');
+  const subjects=aggBy(p=>p.Subject).map(c=>`<tr><td>${esc(c.Key)}</td><td class="num">${c.Files}</td><td class="num">${c.Planning}</td><td class="num">${c.Resources}</td><td class="num">${c.Instruments}</td><td class="num">${c.Results}</td></tr>`).join('');
+  const mAgg={};
+  rowsFor(t).forEach(r=>{ const k=r.Year+'|'+r.Period+'|'+r.Month; if(!mAgg[k]) mAgg[k]={Year:r.Year,Period:r.Period,Month:r.Month,Files:0,Planning:0,Resources:0,Instruments:0,Results:0}; mAgg[k].Files+=Number(r.Files)||0; mAgg[k].Planning+=Number(r.Planning)||0; mAgg[k].Resources+=Number(r.Resources)||0; mAgg[k].Instruments+=Number(r.Instruments)||0; mAgg[k].Results+=Number(r.Results)||0; });
+  const months=Object.values(mAgg).sort((x,y)=>{ const d=MONTHS.indexOf(x.Month)-MONTHS.indexOf(y.Month); return d!==0?d:String(x.Year).localeCompare(String(y.Year)); });
   const dims=DIMS.map(d=>`<div class="dim"><span>${d.n}</span><div class="bar"><div style="width:${(s[d.k]/25)*100}%"></div></div><b>${s[d.k]}/25</b></div>`).join('');
-  const courses=((csd.Courses)||[]).map(c=>`<tr><td>${esc(c.Course)}</td><td class="num">${c.Files}</td><td class="num">${c.Planning}</td><td class="num">${c.Resources}</td><td class="num">${c.Instruments}</td><td class="num">${c.Results}</td></tr>`).join('');
-  const subjects=((csd.Subjects)||[]).map(c=>`<tr><td>${esc(c.Subject)}</td><td class="num">${c.Files}</td><td class="num">${c.Planning}</td><td class="num">${c.Resources}</td><td class="num">${c.Instruments}</td><td class="num">${c.Results}</td></tr>`).join('');
-  const mon=months.map(m=>`<tr><td>${esc(m.Year)}</td><td>${esc(m.Period)}</td><td>${esc(m.Month)}</td><td class="num">${m.Files}</td><td class="num">${m.Planning}</td><td class="num">${m.Resources}</td><td class="num">${m.Instruments}</td><td class="num">${m.Results}</td><td>${esc(m.Tools||'')}</td></tr>`).join('');
+  const mon=months.map(m=>`<tr><td>${esc(m.Year)}</td><td>${esc(m.Period)}</td><td>${esc(m.Month)}</td><td class="num">${m.Files}</td><td class="num">${m.Planning}</td><td class="num">${m.Resources}</td><td class="num">${m.Instruments}</td><td class="num">${m.Results}</td><td></td></tr>`).join('');
   el.innerHTML = `
     <div class="card-title">Detalle del docente <span>${esc(AREAS[t]||'')}</span></div>
     <div class="detail-grid">
