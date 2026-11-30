@@ -265,9 +265,8 @@ function filteredTeachers(){
   return TEACHERS.filter(t => (!lvl || AUDIT[t].Scores.Level === lvl) && teacherHasRows(t));
 }
 function activeTeachers(){
-  const f = filteredTeachers();
-  if(selectedTeacher && f.includes(selectedTeacher)) return [selectedTeacher];
-  return f;
+  if(selectedTeacher) return [selectedTeacher];
+  return filteredTeachers();
 }
 
 function init(){
@@ -323,7 +322,7 @@ function renderKPIs(){
 }
 
 function renderRanking(){
-  const ts = filteredTeachers();
+  const ts = activeTeachers();
   const active = pairsActive();
   const rows = ts.map(t=>{
     if(active){ const r=rowsFor(t); const v=sum(r,x=>x.Planning)+sum(r,x=>x.Resources)+sum(r,x=>x.Instruments)+sum(r,x=>x.Results); return {t, v}; }
@@ -422,7 +421,7 @@ function renderCoverage(){
 }
 
 function renderTable(){
-  const ts = filteredTeachers().sort((a,b)=>AUDIT[b].Scores.Total-AUDIT[a].Scores.Total);
+  const ts = activeTeachers().sort((a,b)=>AUDIT[b].Scores.Total-AUDIT[a].Scores.Total);
   const tb = $('teacherTable').querySelector('tbody');
   tb.innerHTML = ts.map((t,i)=>{
     const a=AUDIT[t], s=a.Scores;
