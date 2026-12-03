@@ -25,6 +25,7 @@ import type {
   ExamSubmission,
   TicAuditoriaConfig,
   TicAuditoriaDoc,
+  DocenteDocumento,
   Grade,
   GradeSection,
   GradeRegister,
@@ -127,6 +128,7 @@ export const collections = {
     examSubmissions: collection<ExamSubmission>(SPO_LISTS.examSubmissions),
     ticAuditoria: collection<TicAuditoriaDoc>(SPO_LISTS.ticAuditoria),
     ticAuditoriaConfig: collection<TicAuditoriaConfig>(SPO_LISTS.ticAuditoriaConfig),
+    docenteDocs: collection<DocenteDocumento>(SPO_LISTS.docenteDocs),
 }
 
 export const dataService = {
@@ -319,6 +321,10 @@ export const dataService = {
   getTicAuditoriaConfigs: collections.ticAuditoriaConfig.getAll,
   saveTicAuditoriaConfig: collections.ticAuditoriaConfig.save,
   deleteTicAuditoriaConfig: collections.ticAuditoriaConfig.remove,
+  // Documentos Docentes (repositorio compartido en SharePoint)
+  getDocenteDocs: collections.docenteDocs.getAll,
+  saveDocenteDoc: collections.docenteDocs.save,
+  deleteDocenteDoc: collections.docenteDocs.remove,
 }
 
 export type DataService = typeof dataService
