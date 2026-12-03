@@ -4,15 +4,17 @@ import { ArrowSyncRegular, OpenRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 
 const DASHBOARDS = {
-  Secundaria: '/auditoria-tic/Dashboard_Auditoria_TIC.html',
   Inicial: '/auditoria-tic/Dashboard_Auditoria_TIC_Inicial.html',
+  Primaria: '/auditoria-tic/Dashboard_Auditoria_TIC_Primaria.html',
+  Secundaria: '/auditoria-tic/Dashboard_Auditoria_TIC.html',
 } as const
 
 type Nivel = keyof typeof DASHBOARDS
 
 const SUBTITLES: Record<Nivel, string> = {
-  Secundaria: 'Trabajo de los docentes TIC de Secundaria: puntajes, dimensiones, evolución mensual y cobertura por curso/asignatura. Datos al día de hoy.',
   Inicial: 'Trabajo de los docentes de Inicial por curso: puntajes, dimensiones, evolución mensual y cobertura por área. Datos al día de hoy.',
+  Primaria: 'Trabajo de los docentes de Primaria: puntajes, dimensiones, evolución mensual y cobertura por curso/asignatura. Datos al día de hoy.',
+  Secundaria: 'Trabajo de los docentes TIC de Secundaria: puntajes, dimensiones, evolución mensual y cobertura por curso/asignatura. Datos al día de hoy.',
 }
 
 /**
@@ -48,8 +50,9 @@ export function AuditoriaTicDocentesPage() {
         }
       />
       <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as Nivel)} style={{ marginBottom: '12px' }}>
-        <Tab value="Secundaria">Secundaria</Tab>
         <Tab value="Inicial">Inicial</Tab>
+        <Tab value="Primaria">Primaria</Tab>
+        <Tab value="Secundaria">Secundaria</Tab>
       </TabList>
       <iframe
         key={nivel}

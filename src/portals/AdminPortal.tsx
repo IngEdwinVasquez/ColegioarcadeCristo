@@ -51,7 +51,7 @@ const NAV: NavItem[] = [
   { to: '/administrativo/informes', label: 'Informes', icon: <ClipboardTaskRegular />, group: 'Informes' },
   { to: '/administrativo/clases', label: 'Clases Impartidas', icon: <NotebookRegular />, group: 'Informes' },
   { to: '/administrativo/encuentros', label: 'Encuentros', icon: <VideoPersonRegular />, group: 'Informes' },
-  { to: '/administrativo/auditoria-tic-docentes', label: 'Auditoría TIC Docentes', icon: <ClipboardTaskRegular />, group: 'Informes' },
+  { to: '/administrativo/auditoria-tic-docentes', label: 'Auditoría TIC Docentes', icon: <ClipboardTaskRegular />, group: 'Gestión' },
   { to: '/administrativo/admisiones', label: 'Admisiones', icon: <PersonAddRegular />, group: 'Gestión' },
   { to: '/administrativo/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/administrativo/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
