@@ -33,7 +33,7 @@ const NAV: NavItem[] = [
   { to: '/tecnologia/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
   { to: '/tecnologia/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/tecnologia/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
-  { to: '/tecnologia/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico' },
+  { to: '/tecnologia/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
   { to: '/tecnologia/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/tecnologia/personas', label: 'Personal', icon: <PeopleTeamRegular />, group: 'Personas' },
   { to: '/tecnologia/siger', label: 'SIGERD', icon: <BookOpenRegular />, group: 'Personas' },

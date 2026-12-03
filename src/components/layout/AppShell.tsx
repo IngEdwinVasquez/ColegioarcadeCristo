@@ -216,7 +216,7 @@ function NavList({ nav }: { nav: NavItem[] }) {
   const searching = q.length > 0
   const itemsFor = (group: string) => nav.filter((n) => (n.group ?? 'General') === group && (!searching || n.label.toLowerCase().includes(q)))
   const groupsToShow = groups.filter((g) => !searching || itemsFor(g).length > 0)
-  const isOpen = (g: string) => searching || (openGroups[g] ?? (g === activeGroup))
+  const isOpen = (g: string) => searching || (openGroups[g] ?? (g === activeGroup || g === 'Académico'))
 
   return (
     <div className={styles.nav}>
