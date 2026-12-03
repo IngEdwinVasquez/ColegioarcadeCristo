@@ -48,7 +48,7 @@ const NAV: NavItem[] = [
   { to: '/coordinacion/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/coordinacion/corregir-examen', label: 'Corregir examen (IA)', icon: <ClipboardTaskRegular />, group: 'Académico' },
   { to: '/coordinacion/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
-  { to: '/coordinacion/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico' },
+  { to: '/coordinacion/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
   { to: '/coordinacion/gestion-tic', label: 'Gestión de Coordinación Pedagógica', icon: <ClipboardTaskRegular />, group: 'Gestión' },
   { to: '/coordinacion/copilot', label: 'Copilot', icon: <SparkleRegular />, group: 'Herramientas' },
 ]
