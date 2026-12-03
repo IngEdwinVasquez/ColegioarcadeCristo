@@ -1337,3 +1337,27 @@ export interface TicAuditoriaDoc {
   analizadoPor?: string
 }
 
+// ------------------------------ Documentos Docentes ------------------------------
+
+/** Documento subido por un docente (repositorio compartido en SharePoint). */
+export interface DocenteDocumento {
+  id: string
+  /** Identificador del docente dueño: teacherId (o userId si no tiene ficha). */
+  ownerId: string
+  ownerName: string
+  /** Año educativo, p. ej. "2026-2027". */
+  year: string
+  /** Curso, p. ej. "1ro.A · Secundaria". */
+  course: string
+  /** Asignatura del documento. */
+  subject: string
+  fileName: string
+  /** Id. del archivo en el drive del sitio de SharePoint. */
+  ref: string
+  webUrl: string
+  size?: number
+  mimeType?: string
+  createdAt: string
+  updatedAt: string
+}
+
