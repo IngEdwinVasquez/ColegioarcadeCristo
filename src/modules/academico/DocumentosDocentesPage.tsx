@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Button, Input, Select, Spinner, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
 import { ArrowUploadRegular, DeleteRegular, EditRegular, OpenRegular, SearchRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { ModalForm } from '../../components/shared/ModalForm'
@@ -9,11 +9,13 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile, docenteFolder } from '../../services/docenteDocs'
 import { graphErrorMessage } from '../../services/graph'
-import { cursoNombre } from '../../utils/academic'
+import { cursoNombre, nivelShort } from '../../utils/academic'
+import { useCoordinationLevel } from '../coordinacion/useCoordinationLevel'
 import { genId } from '../../utils/helpers'
 import type { DocenteDocumento } from '../../types'
 
 const MANAGER_ROLES = ['admin', 'coordinacion', 'tecnologia']
+const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
 
 const useStyles = makeStyles({
   filters: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' },
@@ -37,8 +39,11 @@ export function DocumentosDocentesPage() {
   const docsCol = useCollection<DocenteDocumento>(dataService.getDocenteDocs, dataService.saveDocenteDoc, dataService.deleteDocenteDoc)
 
   const isManager = MANAGER_ROLES.includes(role ?? '')
+  const allLevelsAccess = ['admin', 'tecnologia'].includes(role ?? '')
   const myId = user?.teacherId ?? user?.id ?? ''
   const fileRef = useRef<HTMLInputElement>(null)
+  const coord = useCoordinationLevel()
+  const [nivel, setNivel] = useState('Inicial')
 
   const [fYear, setFYear] = useState('')
   const [fCourse, setFCourse] = useState('')
@@ -79,10 +84,53 @@ export function DocumentosDocentesPage() {
 
   const teachersList = useMemo(() => teachers.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')), [teachers])
 
-  const visibles = useMemo(
-    () => (isManager ? docsCol.items : docsCol.items.filter((d) => d.ownerId === myId)),
-    [docsCol.items, isManager, myId],
+  const courseLevel = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const g of grades) { const c = cursoNombre(g).trim(); if (c && !m.has(c)) m.set(c, nivelShort(g.level)) }
+    return m
+  }, [grades])
+
+  const allowedLevels = useMemo(() => {
+    if (allLevelsAccess) return ALL_LEVELS
+    if (role === 'coordinacion') {
+      return coord.level && ALL_LEVELS.includes(coord.level) ? [coord.level] : ALL_LEVELS
+    }
+    if (role === 'docente') {
+      const me = teachers.find((t) => t.userId === user?.id) ?? teachers.find((t) => t.id === user?.teacherId)
+      const set = new Set<string>()
+      for (const id of me?.grades ?? []) { const g = grades.find((x) => x.id === id); if (g) set.add(nivelShort(g.level)) }
+      const list = ALL_LEVELS.filter((l) => set.has(l))
+      if (list.length) return list
+      return coord.level && ALL_LEVELS.includes(coord.level) ? [coord.level] : ALL_LEVELS
+    }
+    return ALL_LEVELS
+  }, [allLevelsAccess, role, coord.level, teachers, user?.id, user?.teacherId, grades])
+
+  useEffect(() => {
+    if (allowedLevels.length && !allowedLevels.includes(nivel)) setNivel(allowedLevels[0])
+  }, [allowedLevels, nivel])
+
+  const courseOptions = useMemo(
+    () => courses.filter((c) => (courseLevel.get(c) ?? '') === nivel),
+    [courses, courseLevel, nivel],
   )
+
+  const teachersForLevel = useMemo(() => {
+    if (allLevelsAccess) return teachersList
+    const list = teachersList.filter((t) => (t.grades ?? []).some((id) => {
+      const g = grades.find((x) => x.id === id)
+      return g && nivelShort(g.level) === nivel
+    }))
+    return list.length ? list : teachersList
+  }, [teachersList, allLevelsAccess, grades, nivel])
+
+  const visibles = useMemo(() => {
+    const base = isManager ? docsCol.items : docsCol.items.filter((d) => d.ownerId === myId)
+    return base.filter((d) => {
+      const lv = d.nivel || courseLevel.get(d.course) || ''
+      return !lv || lv === nivel
+    })
+  }, [docsCol.items, isManager, myId, courseLevel, nivel])
 
   const filtrados = useMemo(() => {
     const query = q.trim().toLowerCase()
@@ -104,7 +152,7 @@ export function DocumentosDocentesPage() {
     setSelYear(years.includes(currentSchoolYear()) ? currentSchoolYear() : (years[0] ?? currentSchoolYear()))
     setSelCourse('')
     setSelSubject('')
-    setSelOwner(isManager ? (teachersList[0]?.id ?? '') : myId)
+    setSelOwner(isManager ? (teachersForLevel[0]?.id ?? '') : myId)
     setOpen(true)
   }
 
@@ -152,7 +200,7 @@ export function DocumentosDocentesPage() {
           size = file.size
           mimeType = file.type
         }
-        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, course: selCourse, subject: selSubject, ref, webUrl, fileName, size, mimeType, updatedAt: now })
+        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, ref, webUrl, fileName, size, mimeType, updatedAt: now })
         toaster.dispatchToast('Documento actualizado.', { intent: 'success' })
       } else {
         const up = await uploadDocenteFile(docenteFolder(selYear, selCourse, selSubject), file as File)
@@ -161,6 +209,7 @@ export function DocumentosDocentesPage() {
           ownerId,
           ownerName,
           year: selYear,
+          nivel: courseLevel.get(selCourse) ?? nivel,
           course: selCourse,
           subject: selSubject,
           fileName: (file as File).name,
@@ -198,14 +247,20 @@ export function DocumentosDocentesPage() {
     <div>
       <PageHeader
         title="Documentos Docentes"
-        subtitle="Repositorio compartido de documentos por año educativo, curso y asignatura. Los docentes gestionan sus documentos; Dirección, Coordinación y Tecnología gestionan todos."
+        subtitle="Repositorio compartido de documentos por nivel, año educativo, curso y asignatura. Cada nivel tiene su pestaña; docentes y coordinadores gestionan su nivel."
         actions={<Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Subir documento</Button>}
       />
 
+      <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as string)} style={{ marginBottom: '10px' }}>
+        {allowedLevels.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
+      </TabList>
+
       <div className={styles.hint}>
         {isManager
-          ? 'Como parte de Dirección/Coordinación/Tecnología puedes ver, modificar y eliminar los documentos de todos los docentes.'
-          : 'Solo puedes ver y gestionar los documentos que tú subiste.'}
+          ? (allLevelsAccess
+            ? 'Como parte de Dirección/Tecnología puedes ver, modificar y eliminar los documentos de todos los niveles y docentes.'
+            : `Como coordinación, gestionas los documentos del nivel ${nivel} de los docentes.`)
+          : `Solo puedes ver y gestionar los documentos que tú subiste en el nivel ${nivel}.`}
       </div>
 
       <div className={styles.filters}>
@@ -215,7 +270,7 @@ export function DocumentosDocentesPage() {
         </Select>
         <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
           <option value="">Todos los cursos</option>
-          {courses.map((c) => <option key={c} value={c}>{c}</option>)}
+          {courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
         <Select value={fSubject} onChange={(_, d) => setFSubject(d.value)} style={{ minWidth: '190px' }}>
           <option value="">Todas las asignaturas</option>
@@ -224,7 +279,7 @@ export function DocumentosDocentesPage() {
         {isManager && (
           <Select value={fOwner} onChange={(_, d) => setFOwner(d.value)} style={{ minWidth: '200px' }}>
             <option value="">Todos los docentes</option>
-            {teachersList.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+            {teachersForLevel.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
           </Select>
         )}
         <Input value={q} onChange={(_, d) => setQ(d.value)} placeholder="Buscar archivo, curso o asignatura…" contentBefore={<SearchRegular />} style={{ minWidth: '260px', flex: 1 }} />
@@ -306,7 +361,7 @@ export function DocumentosDocentesPage() {
             <FormField label="Docente dueño" required>
               <Select value={selOwner} onChange={(_, d) => setSelOwner(d.value)}>
                 <option value="">Selecciona…</option>
-                {teachersList.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+                {teachersForLevel.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
               </Select>
             </FormField>
           )}
@@ -315,7 +370,7 @@ export function DocumentosDocentesPage() {
           <FormField label="Curso" required>
             <Select value={selCourse} onChange={(_, d) => setSelCourse(d.value)}>
               <option value="">Selecciona…</option>
-              {courses.map((c) => <option key={c} value={c}>{c}</option>)}
+              {courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </FormField>
           <FormField label="Asignatura" required>
