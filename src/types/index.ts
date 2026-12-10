@@ -1347,6 +1347,8 @@ export interface DocenteDocumento {
   ownerName: string
   /** Año educativo, p. ej. "2026-2027". */
   year: string
+  /** Nivel educativo: Inicial | Primaria | Secundaria. */
+  nivel?: string
   /** Curso, p. ej. "1ro.A · Secundaria". */
   course: string
   /** Asignatura del documento. */
