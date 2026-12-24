@@ -141,6 +141,7 @@ const useStyles = makeStyles({
   hint: { background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)', border: '1px solid #CFE5F3', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '12.5px' },
   catBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 12px', borderBottom: '1px solid var(--borde)' },
   destino: { background: '#F3F7FB', border: '1px solid #D7E6F2', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  reqBox: { background: '#F6F8FB', border: '1px solid #D7E0EA', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
   okBox: { background: '#EAF7EE', border: '1px solid #B7E0C2', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
   errBox: { background: '#FDF1F0', border: '1px solid #F1BDB8', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
 })
@@ -564,6 +565,15 @@ export function DocumentosMinerdPage() {
         <div className={styles.destino}>
           <Text size={200} style={{ color: 'var(--texto-suave)' }}>Se guardará en</Text>
           <Text weight="semibold">Documentos MINERD/{docNivelActual}/{fCat}</Text>
+        </div>
+        <div className={styles.reqBox}>
+          <Text weight="semibold" size={200}>Requisitos para subir un documento:</Text>
+          <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: '12.5px' }}>
+            {CONDICIONES_OFICIAL.map((c) => <li key={c}>{c}</li>)}
+          </ul>
+          <Text size={200} style={{ color: 'var(--texto-suave)', marginTop: '4px' }}>
+            Después de seleccionar el archivo, pulsa «Analizar documento»; solo se agregará si el análisis confirma que es oficial del MINERD.
+          </Text>
         </div>
         <FormField label="Archivo" required hint="PDF, Word, PowerPoint, Excel o imagen.">
           <input
