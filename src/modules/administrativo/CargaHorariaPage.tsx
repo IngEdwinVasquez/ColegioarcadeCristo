@@ -47,7 +47,7 @@ const useStyles = makeStyles({
  * Distribución de la carga horaria por nivel: permite subir el PDF de cada nivel
  * (Inicial, Primaria, Secundaria), crear el registro y asignar docentes/asignaturas.
  */
-export function CargaHorariaPage() {
+export function CargaHorariaPage({ embeddedLevel }: { embeddedLevel?: 'Inicial' | 'Primaria' | 'Secundaria' } = {}) {
   const styles = useStyles()
   const toaster = useToastController()
   const { grades, subjects, teachers, periods, refreshCatalogs } = useApp()
@@ -60,6 +60,15 @@ export function CargaHorariaPage() {
   const [plan, setPlan] = useState<PlanCarga | null>(null)
   const [planNivel, setPlanNivel] = useState('')
   const [aplicando, setAplicando] = useState(false)
+  const nivelesVisibles = embeddedLevel ? [embeddedLevel] : NIVELES
+
+  useEffect(() => {
+    if (!embeddedLevel) return
+    setPlan(null)
+    setPlanNivel('')
+    setTarget(null)
+    setNotas('')
+  }, [embeddedLevel])
 
   const registroDe = (nivel: string) => col.items.find((r) => r.nivel === nivel)
 
@@ -184,16 +193,18 @@ export function CargaHorariaPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Carga horaria"
-        subtitle="Distribución de la carga horaria por nivel (Inicial, Primaria y Secundaria). Sube el PDF de cada nivel y asígnalo a los docentes y aulas correspondientes."
-      />
+      {!embeddedLevel && (
+        <PageHeader
+          title="Carga horaria"
+          subtitle="Distribución de la carga horaria por nivel (Inicial, Primaria y Secundaria). Sube el PDF de cada nivel y asígnalo a los docentes y aulas correspondientes."
+        />
+      )}
 
       <input ref={fileRef} type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => void subir(e.target.files?.[0])} />
 
       {col.loading ? <Spinner label="Cargando…" /> : (
         <div className={styles.grid}>
-          {NIVELES.map((nivel) => {
+          {nivelesVisibles.map((nivel) => {
             const reg = registroDe(nivel)
             return (
               <Card key={nivel} className={styles.card}>
