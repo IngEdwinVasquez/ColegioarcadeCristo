@@ -14,6 +14,13 @@ import { genId } from '../../utils/helpers'
 import type { MinerdDoc } from '../../types'
 
 const LEVELS = ['Inicial', 'Primario', 'Secundario']
+type DocNivel = 'Inicial' | 'Primario' | 'Secundario' | 'Comunes'
+const DOC_NIVELES: { key: DocNivel; label: string }[] = [
+  { key: 'Inicial', label: 'Inicial' },
+  { key: 'Primario', label: 'Primario' },
+  { key: 'Secundario', label: 'Secundario' },
+  { key: 'Comunes', label: 'Comunes (todos los niveles)' },
+]
 
 interface Cat { key: string; label: string }
 
@@ -115,6 +122,7 @@ export function DocumentosMinerdPage() {
 
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
+  const [selNivel, setSelNivel] = useState<DocNivel>('Inicial')
   const [selCat, setSelCat] = useState('')
   const [selAsig, setSelAsig] = useState('General')
   const [selTitle, setSelTitle] = useState('')
@@ -122,6 +130,7 @@ export function DocumentosMinerdPage() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
+  const modalCats = useMemo(() => selNivel === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[selNivel] ?? []), [selNivel])
   const subjectsList = useMemo(() => {
     const set = new Set<string>(['General'])
     for (const s of subjects) { if (s.name?.trim()) set.add(s.name.trim()) }
@@ -129,6 +138,7 @@ export function DocumentosMinerdPage() {
   }, [subjects])
 
   const hiddenIds = useMemo(() => new Set(docsCol.items.filter((d) => d.hidden).map((d) => d.id)), [docsCol.items])
+  const hiddenRecords = useMemo(() => docsCol.items.filter((d) => d.hidden), [docsCol.items])
   const allDocs = useMemo(
     () => [...OFFICIAL_DOCS, ...docsCol.items.filter((d) => !d.hidden)].filter((d) => !hiddenIds.has(d.id)),
     [docsCol.items, hiddenIds],
@@ -146,19 +156,26 @@ export function DocumentosMinerdPage() {
   }, [allDocs, nivel, fCat, fAsig, q])
 
   const abrirNuevo = () => {
+    const catActual = fCat
+    const esComun = !!catActual && COMMON_KEYS.has(catActual)
+    const nivelInicial: DocNivel = esComun ? 'Comunes' : (nivel as DocNivel)
+    const catsNivel = nivelInicial === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[nivelInicial] ?? [])
+    const catInicial = catActual && catsNivel.some((c) => c.key === catActual) ? catActual : (catsNivel[0]?.key ?? '')
     setFile(null)
-    setSelCat(LEVEL_CATS[nivel]?.[0]?.key ?? '')
-    setSelAsig('General')
+    setSelNivel(nivelInicial)
+    setSelCat(catInicial)
+    setSelAsig(fAsig || 'General')
     setSelTitle('')
     setOpen(true)
   }
 
   const guardar = async () => {
+    if (!selNivel) { toaster.dispatchToast('Selecciona el nivel.', { intent: 'error' }); return }
     if (!selCat) { toaster.dispatchToast('Selecciona la categoría.', { intent: 'error' }); return }
     if (!file) { toaster.dispatchToast('Selecciona el archivo.', { intent: 'error' }); return }
     setBusy(true)
     try {
-      const docNivel = COMMON_KEYS.has(selCat) ? 'Comunes' : nivel
+      const docNivel = selNivel
       const folder = `Documentos MINERD/${docNivel}/${selCat}`
       const up = await uploadDocenteFile(folder, file)
       const now = new Date().toISOString()
@@ -189,15 +206,30 @@ export function DocumentosMinerdPage() {
   }
 
   const eliminar = async (d: MinerdDoc) => {
-    if (!window.confirm(`¿Eliminar el documento "${d.title}"?`)) return
+    const nivelTxt = d.nivel === 'Comunes' ? 'Comunes (todos los niveles)' : d.nivel
+    const catTxt = catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)
+    const extra = d.source === 'oficial' ? '\nEs un documento oficial: se ocultará de la plataforma (puedes restaurarlo después).' : ''
+    if (!window.confirm(`¿Eliminar el documento "${d.title}"?\nNivel: ${nivelTxt}\nCategoría: ${catTxt}${extra}`)) return
     try {
       if (d.source === 'oficial') {
         await docsCol.save({ ...d, hidden: true, updatedAt: new Date().toISOString() })
+        toaster.dispatchToast('Documento oficial ocultado.', { intent: 'success' })
       } else {
         if (d.ref) { try { await deleteDocenteFile(d.ref) } catch { /* se elimina el registro */ } }
         await docsCol.remove(d.id)
+        toaster.dispatchToast('Documento eliminado.', { intent: 'success' })
       }
-      toaster.dispatchToast('Documento eliminado.', { intent: 'success' })
+    } catch (e) {
+      toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
+    }
+  }
+
+  const restaurarOcultos = async () => {
+    if (!hiddenRecords.length) return
+    if (!window.confirm(`¿Restaurar ${hiddenRecords.length} documento(s) oficial(es) oculto(s)?`)) return
+    try {
+      for (const r of hiddenRecords) await docsCol.remove(r.id)
+      toaster.dispatchToast('Documentos oficiales restaurados.', { intent: 'success' })
     } catch (e) {
       toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
     }
@@ -216,8 +248,16 @@ export function DocumentosMinerdPage() {
       </TabList>
 
       <div className={styles.hint}>
-        Explora los documentos por nivel y categoría. Los documentos «Comunes» aparecen en los tres niveles. Cualquier docente puede ver, agregar y eliminar documentos.
+        Explora los documentos por nivel y categoría. Los documentos «Comunes» aparecen en los tres niveles. Puedes subir documentos eligiendo su nivel y categoría, y eliminar los que ya no necesites.
       </div>
+
+      {hiddenRecords.length > 0 && (
+        <div style={{ marginBottom: '10px' }}>
+          <Button size="small" appearance="secondary" onClick={() => void restaurarOcultos()}>
+            Restaurar documentos oficiales ocultos ({hiddenRecords.length})
+          </Button>
+        </div>
+      )}
 
       <div className={styles.filters}>
         <Select value={fCat} onChange={(_, d) => setFCat(d.value)} style={{ minWidth: '280px' }}>
@@ -261,7 +301,9 @@ export function DocumentosMinerdPage() {
                   <TableCell>{d.source === 'oficial' ? 'Oficial MINERD' : 'Docente'}</TableCell>
                   <TableCell>
                     <div className={styles.actions}>
-                      <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminar(d)}>Eliminar</Button>
+                      <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminar(d)}>
+                        {d.source === 'oficial' ? 'Ocultar' : 'Eliminar'}
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -282,7 +324,7 @@ export function DocumentosMinerdPage() {
         open={open}
         onOpenChange={(o) => { if (!o) setOpen(false) }}
         title="Agregar documento MINERD"
-        subtitle={`Nivel ${nivel} · elige la categoría según la estructura y la asignatura.`}
+        subtitle="Elige el nivel, la categoría y la asignatura del documento."
         width={620}
         actions={
           <>
@@ -293,10 +335,23 @@ export function DocumentosMinerdPage() {
           </>
         }
       >
-        <FormField label="Categoría" required>
+        <FormField label="Nivel" required>
+          <Select
+            value={selNivel}
+            onChange={(_, d) => {
+              const nv = d.value as DocNivel
+              setSelNivel(nv)
+              const lista = nv === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[nv] ?? [])
+              setSelCat(lista[0]?.key ?? '')
+            }}
+          >
+            {DOC_NIVELES.map((n) => <option key={n.key} value={n.key}>{n.label}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="Categoría" required hint={`Se guardará en Documentos MINERD/${selNivel}/${selCat || '…'}`}>
           <Select value={selCat} onChange={(_, d) => setSelCat(d.value)}>
             <option value="">Selecciona…</option>
-            {cats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            {modalCats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </Select>
         </FormField>
         <FormField label="Asignatura" hint="Elige «General» si aplica a todas las asignaturas.">
