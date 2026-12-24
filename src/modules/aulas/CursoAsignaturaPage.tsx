@@ -488,7 +488,13 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
   const portalBase = window.location.pathname.split('/').filter(Boolean)[0] ?? 'docentes'
   const nivelGrade = nivelShort(grade?.level ?? '')
   const minerdNivel = nivelGrade === 'Primaria' ? 'Primario' : nivelGrade === 'Secundaria' ? 'Secundario' : 'Inicial'
-  const abrirDocumentosMinerd = () => navigate(`/${portalBase}/documentos-minerd?asignatura=${encodeURIComponent(subjectName)}&nivel=${encodeURIComponent(minerdNivel)}`)
+  const abrirDocumentosMinerd = () => {
+    const aulasPath = portalBase === 'administrativo' ? '/administrativo/aulas-curso'
+      : portalBase === 'coordinacion' ? '/coordinacion/aulas'
+      : portalBase === 'tecnologia' ? '/tecnologia/aulas'
+      : `/${portalBase}/aulas`
+    navigate(`${aulasPath}?vista=documentos&nivel=${encodeURIComponent(minerdNivel)}&asignatura=${encodeURIComponent(subjectName)}`)
+  }
   const teamId = gradeById(gradeId)?.teamId
 
   /** Abre el formulario de planificación, precargando la planificación existente si la hay. */
