@@ -36,7 +36,7 @@ function masFrecuente(niveles: CoordinationLevel[]): CoordinationLevel | null {
  *   2. Los acompañamientos que ha realizado (nivel predominante).
  *   3. Los grados de su ficha de docente (nivel predominante).
  */
-export function useCoordinationLevel(): { level: CoordinationLevel | ''; setLevel: (l: CoordinationLevel | '') => void; levels: CoordinationLevel[]; locked: boolean } {
+export function useCoordinationLevel(): { level: CoordinationLevel | ''; setLevel: (l: CoordinationLevel | '') => void; levels: CoordinationLevel[]; locked: boolean; baseLevel: CoordinationLevel | null } {
   const { user, teachers, grades } = useApp()
   const [porAcompanamientos, setPorAcompanamientos] = useState<CoordinationLevel | null>(null)
   const [porPersona, setPorPersona] = useState<CoordinationLevel | null>(null)
@@ -104,5 +104,5 @@ export function useCoordinationLevel(): { level: CoordinationLevel | ''; setLeve
     sessionStorage.setItem(KEY, l)
   }, [])
 
-  return { level, setLevel, levels: LEVELS, locked: !!fijo }
+  return { level, setLevel, levels: LEVELS, locked: !!fijo, baseLevel: fijo ?? derivado }
 }
