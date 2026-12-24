@@ -301,26 +301,25 @@ export function DocumentosMinerdPage() {
   }, [fragmentosMateria, fragmentosGenerales, docById])
   const totalFragmentosVisibles = fragmentosMateriaOrdenados.length + (incluirGenerales ? fragmentosGeneralesOrdenados.length : 0)
 
-  const generalesDisponibles = useMemo(() => {
-    if (!fAsig) return 0
-    return docsFiltrados.filter((d) => {
-      const areas = d.asignaturas ?? []
-      const coincide = d.asignatura === fAsig || docIdsConMateria.has(d.id) || areas.some((a) => areasSeleccionadas.includes(a))
-      if (coincide) return false
-      return d.asignatura === 'General' || areas.includes('General') || docIdsGenerales.has(d.id)
-    }).length
-  }, [docsFiltrados, fAsig, docIdsConMateria, docIdsGenerales, areasSeleccionadas])
-
   const visibles = useMemo(() => {
+    const esDeAsignatura = (d: MinerdDoc): boolean =>
+      d.asignatura === fAsig || docIdsConMateria.has(d.id) || (d.asignaturas ?? []).some((a) => areasSeleccionadas.includes(a))
     return docsFiltrados
       .filter((d) => {
         if (!fAsig) return true
-        if (d.asignatura === fAsig || docIdsConMateria.has(d.id) || (d.asignaturas ?? []).some((a) => areasSeleccionadas.includes(a))) return true
+        if (esDeAsignatura(d)) return true
         if (!incluirGenerales) return false
         return d.asignatura === 'General' || (d.asignaturas ?? []).includes('General') || docIdsGenerales.has(d.id)
       })
       .slice()
-      .sort((a, b) => catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es'))
+      .sort((a, b) => {
+        if (fAsig && incluirGenerales) {
+          const ma = esDeAsignatura(a) ? 0 : 1
+          const mb = esDeAsignatura(b) ? 0 : 1
+          if (ma !== mb) return ma - mb
+        }
+        return catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es')
+      })
   }, [docsFiltrados, fAsig, incluirGenerales, nivel, docIdsConMateria, docIdsGenerales, areasSeleccionadas])
 
   const buscarDuplicado = (firma: number[]): DuplicadoInfo | null => {
@@ -367,6 +366,7 @@ export function DocumentosMinerdPage() {
   }
 
   const abrirNuevo = () => {
+    if (fAsig) { toaster.dispatchToast('Para subir un documento selecciona «Todas las asignaturas» y una categoría.', { intent: 'error' }); return }
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
     setFile(null)
     setAnalysis(null)
@@ -481,6 +481,8 @@ export function DocumentosMinerdPage() {
 
   const docNivelActual = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
   const catActualLabel = fCat ? catLabel(nivel, fCat) : ''
+  const mostrarDocumentos = !fAsig && !!fCat
+  const conteoFiltro = fAsig ? `${totalFragmentosVisibles} fragmento(s)` : (mostrarDocumentos ? `${visibles.length} documento(s)` : '')
   const sugeridaLabel = analysis ? (cats.find((c) => c.key === analysis.categoriaSugerida)?.label ?? analysis.categoriaSugerida) : ''
   const categoriaCoincide = !!analysis && analysis.categoriaSugerida === fCat
 
@@ -496,7 +498,7 @@ export function DocumentosMinerdPage() {
       </TabList>
 
       <div className={styles.hint}>
-        Selecciona el nivel y la categoría para ver sus documentos y poder agregar o eliminar. Los documentos «Comunes» aparecen en los tres niveles. Al elegir una asignatura se muestran los fragmentos de los documentos etiquetados para esa asignatura.
+        Elige una asignatura para ver primero sus fragmentos; al marcar «Incluir generales» se muestran al final los fragmentos generales. Para ver documentos completos y poder subir un documento, selecciona «Todas las asignaturas» y una categoría.
       </div>
 
       {hiddenRecords.length > 0 && (
@@ -516,28 +518,28 @@ export function DocumentosMinerdPage() {
           <option value="">Todas las categorías</option>
           {cats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </Select>
-        {fAsig && generalesDisponibles > 0 && (
+        {fAsig && fragmentosGenerales.length > 0 && (
           <Checkbox
-            label={`Incluir generales (${generalesDisponibles})`}
+            label={`Incluir generales (${fragmentosGenerales.length})`}
             checked={incluirGenerales}
             onChange={(_, d) => setIncluirGenerales(!!d.checked)}
           />
         )}
         <Input value={q} onChange={(_, d) => setQ(d.value)} placeholder="Buscar documento…" contentBefore={<SearchRegular />} style={{ minWidth: '240px', flex: 1 }} />
-        <Text size={200} style={{ color: 'var(--texto-suave)' }}>{visibles.length} documento(s)</Text>
+        {conteoFiltro && <Text size={200} style={{ color: 'var(--texto-suave)' }}>{conteoFiltro}</Text>}
       </div>
 
-      {fAsig && !incluirGenerales && generalesDisponibles > 0 && (
+      {fAsig && !incluirGenerales && fragmentosGenerales.length > 0 && (
         <div style={{ marginBottom: '10px', fontSize: '12.5px', color: 'var(--texto-suave)' }}>
-          Hay {generalesDisponibles} documento(s) general(es) que aplican a todas las asignaturas y no se muestran porque el filtro está en «{fAsig}». Marca «Incluir generales» para verlos.
+          Hay {fragmentosGenerales.length} fragmento(s) etiquetado(s) como general(es). Marca «Incluir generales» para mostrarlos al final.
         </div>
       )}
 
-      {docsCol.loading ? (
-        <Spinner label="Cargando documentos…" />
-      ) : (
-        <div className={styles.tableWrap}>
-          {fCat ? (
+      {!fAsig && (
+        docsCol.loading ? (
+          <Spinner label="Cargando documentos…" />
+        ) : mostrarDocumentos ? (
+          <div className={styles.tableWrap}>
             <div className={styles.catBar}>
               <div>
                 <Text weight="semibold">{catActualLabel}</Text>
@@ -545,59 +547,57 @@ export function DocumentosMinerdPage() {
               </div>
               <Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Agregar documento</Button>
             </div>
-          ) : (
-            <div className={styles.catBar}>
-              <Text size={200} style={{ color: 'var(--texto-suave)' }}>Selecciona una categoría para agregar documentos.</Text>
-            </div>
-          )}
-          <Table size="small">
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Documento</TableHeaderCell>
-                <TableHeaderCell>Nivel</TableHeaderCell>
-                <TableHeaderCell>Categoría</TableHeaderCell>
-                <TableHeaderCell>Asignatura</TableHeaderCell>
-                <TableHeaderCell>Origen</TableHeaderCell>
-                <TableHeaderCell>Acciones</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visibles.map((d) => (
-                <TableRow key={d.id}>
-                  <TableCell>
-                    {d.webUrl
-                      ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={d.webUrl} target="_blank" rel="noopener noreferrer">{d.title}</Button>
-                      : d.title}
-                  </TableCell>
-                  <TableCell>{d.nivel === 'Comunes' ? 'Comunes' : d.nivel}</TableCell>
-                  <TableCell>{catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)}</TableCell>
-                  <TableCell>{d.asignatura || 'General'}</TableCell>
-                  <TableCell>{d.source === 'oficial' ? 'Oficial MINERD' : 'Docente'}</TableCell>
-                  <TableCell>
-                    <div className={styles.actions}>
-                      <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminar(d)}>
-                        {d.source === 'oficial' ? 'Ocultar' : 'Eliminar'}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {visibles.length === 0 && (
+            <Table size="small">
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={6}>
-                    <Text size={200} style={{ color: 'var(--texto-suave)' }}>
-                      {fCat
-                        ? (fAsig && !incluirGenerales && generalesDisponibles > 0
-                            ? `No hay documentos de «${fAsig}» en esta categoría. Hay ${generalesDisponibles} documento(s) general(es) que aplican a todas las asignaturas; marca «Incluir generales» para verlos.`
-                            : 'No hay documentos en esta categoría. Pulsa «Agregar documento» para subir uno.')
-                        : 'Selecciona una categoría para ver o agregar documentos.'}
-                    </Text>
-                  </TableCell>
+                  <TableHeaderCell>Documento</TableHeaderCell>
+                  <TableHeaderCell>Nivel</TableHeaderCell>
+                  <TableHeaderCell>Categoría</TableHeaderCell>
+                  <TableHeaderCell>Asignatura</TableHeaderCell>
+                  <TableHeaderCell>Origen</TableHeaderCell>
+                  <TableHeaderCell>Acciones</TableHeaderCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {visibles.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell>
+                      {d.webUrl
+                        ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={d.webUrl} target="_blank" rel="noopener noreferrer">{d.title}</Button>
+                        : d.title}
+                    </TableCell>
+                    <TableCell>{d.nivel === 'Comunes' ? 'Comunes' : d.nivel}</TableCell>
+                    <TableCell>{catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)}</TableCell>
+                    <TableCell>{d.asignatura || 'General'}</TableCell>
+                    <TableCell>{d.source === 'oficial' ? 'Oficial MINERD' : 'Docente'}</TableCell>
+                    <TableCell>
+                      <div className={styles.actions}>
+                        <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminar(d)}>
+                          {d.source === 'oficial' ? 'Ocultar' : 'Eliminar'}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {visibles.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6}>
+                      <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+                        No hay documentos en esta categoría. Pulsa «Agregar documento» para subir uno.
+                      </Text>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <div className={styles.tableWrap} style={{ padding: '12px' }}>
+            <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+              Selecciona una categoría para ver los documentos completos y poder subir un documento.
+            </Text>
+          </div>
+        )
       )}
 
       {fAsig && (
