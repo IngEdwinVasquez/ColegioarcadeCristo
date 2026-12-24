@@ -12,7 +12,6 @@ import { CursoAsignaturaPage } from '../modules/aulas/CursoAsignaturaPage'
 import { RegistroGradoPage } from '../modules/registro/RegistroGradoPage'
 import { CorregirExamenPage } from '../modules/academico/CorregirExamenPage'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
-import { CargaHorariaPage } from '../modules/administrativo/CargaHorariaPage'
 import { GestionTicPage } from '../modules/tecnologia/GestionTicPage'
 import { AcademicaTecPage } from '../modules/tecnologia/AcademicaTecPage'
 import { AsignacionesPage } from '../modules/administrativo/AsignacionesPage'
@@ -31,7 +30,6 @@ import {
   LinkSquareRegular,
   BookRegular,
   VideoRegular,
-  DocumentPdfRegular,
 } from '@fluentui/react-icons'
 
 const NAV: NavItem[] = [
@@ -46,7 +44,6 @@ const NAV: NavItem[] = [
   { to: '/coordinacion/gestion-academica', label: 'Agregar Asignaturas', icon: <BookRegular />, group: 'Gestión' },
   { to: '/coordinacion/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/coordinacion/corregir-examen', label: 'Corregir examen (IA)', icon: <ClipboardTaskRegular />, group: 'Académico' },
-  { to: '/coordinacion/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/coordinacion/gestion-tic', label: 'Gestión de Coordinación Pedagógica', icon: <ClipboardTaskRegular />, group: 'Gestión' },
   { to: '/coordinacion/copilot', label: 'Copilot', icon: <SparkleRegular />, group: 'Herramientas' },
 ]
@@ -70,7 +67,7 @@ export function CoordPortal() {
         <Route path="aulas/:gradeId/:section/:subjectId/virtual" element={<CursoAsignaturaPage />} />
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'coordinacion' }} />} />
         <Route path="corregir-examen" element={<CorregirExamenPage />} />
-        <Route path="carga-horaria" element={<CargaHorariaPage />} />
+        <Route path="carga-horaria" element={<Navigate to="/coordinacion/aulas?vista=carga" replace />} />
         <Route path="documentos" element={<Navigate to="/coordinacion/aulas?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/coordinacion/aulas?vista=documentos" replace />} />
         <Route path="gestion-tic" element={<GestionTicPage title="Gestión de Coordinación Pedagógica" />} />

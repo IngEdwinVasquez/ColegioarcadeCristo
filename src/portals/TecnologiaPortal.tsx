@@ -14,13 +14,12 @@ import { AulasViewManagement } from '../modules/aulas/aulas'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { CursoAsignaturaPage } from '../modules/aulas/CursoAsignaturaPage'
 import { RegistroGradoPage } from '../modules/registro/RegistroGradoPage'
-import { CargaHorariaPage } from '../modules/administrativo/CargaHorariaPage'
 import { AcompanamientosPage } from '../modules/coordinacion/AcompanamientosPage'
 import { UsuariosPage } from '../modules/administrativo/UsuariosPage'
 import { RolesPage } from '../modules/administrativo/RolesPage'
 import { ChatPage } from '../modules/chat/ChatPage'
 import { CopilotPage } from '../modules/copilot/CopilotPage'
-import { DeveloperBoardRegular, PeopleTeamRegular, ShieldPersonRegular, ShieldCheckmarkRegular, ChatRegular, SparkleRegular, ClipboardTaskRegular, BookRegular, BookOpenRegular, LinkSquareRegular, ArrowUpRegular, VideoRegular, DocumentPdfRegular, HeartPulseRegular } from '@fluentui/react-icons'
+import { DeveloperBoardRegular, PeopleTeamRegular, ShieldPersonRegular, ShieldCheckmarkRegular, ChatRegular, SparkleRegular, ClipboardTaskRegular, BookRegular, BookOpenRegular, LinkSquareRegular, ArrowUpRegular, VideoRegular, HeartPulseRegular } from '@fluentui/react-icons'
 
 const NAV: NavItem[] = [
   { to: '/tecnologia', label: 'Panel de Tecnología', icon: <DeveloperBoardRegular />, end: true, group: 'General' },
@@ -31,7 +30,6 @@ const NAV: NavItem[] = [
   { to: '/tecnologia/acompanamientos', label: 'Acompañamiento Virtual', icon: <HeartPulseRegular />, group: 'Coordinación TIC' },
   { to: '/tecnologia/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
   { to: '/tecnologia/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
-  { to: '/tecnologia/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/tecnologia/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/tecnologia/personas', label: 'Personal', icon: <PeopleTeamRegular />, group: 'Personas' },
   { to: '/tecnologia/siger', label: 'SIGERD', icon: <BookOpenRegular />, group: 'Personas' },
@@ -57,7 +55,7 @@ export function TecnologiaPortal() {
         <Route path="aulas" element={<AulasViewManagement base="/tecnologia/aulas" scope={{ kind: 'todos' }} pageTitle="Aulas por curso" subtitle="Todas las aulas del colegio con sus asignaturas y aulas de Teams." />} />
         <Route path="aulas/:gradeId/:section/:subjectId/virtual" element={<CursoAsignaturaPage />} />
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'todos' }} />} />
-        <Route path="carga-horaria" element={<CargaHorariaPage />} />
+        <Route path="carga-horaria" element={<Navigate to="/tecnologia/aulas?vista=carga" replace />} />
         <Route path="documentos" element={<Navigate to="/tecnologia/aulas?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/tecnologia/aulas?vista=documentos" replace />} />
         <Route path="promocion" element={<PromocionPage />} />
