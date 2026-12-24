@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button, Card, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle,
-  Input, Select, Spinner, Text, Textarea, useToastController, makeStyles, tokens,
+  Input, Select, Spinner, Tab, TabList, Text, Textarea, useToastController, makeStyles, tokens,
   Badge, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
 } from '@fluentui/react-components'
 import {
@@ -616,7 +616,11 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
     if (scope.kind === 'docente') {
       const ids = new Set(assignmentsCol.items.filter((a) => a.teacherId === scope.teacherId).map((a) => a.gradeId))
       return todas
-        .map((a) => ({ ...a, records: a.records.filter((r) => ids.has(r.id)) }))
+        .map((a) => {
+          const esTitular = a.records.some((r) => r.leadTeacherId === scope.teacherId)
+          if (esTitular) return a
+          return { ...a, records: a.records.filter((r) => ids.has(r.id)) }
+        })
         .filter((a) => a.records.length > 0)
     }
     const cursos = new Set<string>()
@@ -697,7 +701,7 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
         await gradesCol.save({ ...r, leadTeacherId: teacherId || undefined })
       }
       await Promise.all([gradesCol.refresh(), refreshCatalogs()])
-      toaster.dispatchToast(teacherId ? 'Maestro Guía asignado.' : 'Maestro Guía eliminado.', { intent: 'success' })
+      toaster.dispatchToast(teacherId ? 'Docente asignado al aula.' : 'Docente retirado del aula.', { intent: 'success' })
     } catch (e) {
       toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
     } finally {
@@ -1023,16 +1027,23 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
     }
   }
 
-  /** Aulas agrupadas por nivel, en secuencia (Inicial → Primaria → Secundaria). */
-  const gruposNivel = useMemo(() => {
-    const orden = ['Inicial', 'Primaria', 'Secundaria']
-    const map = new Map<string, Aula[]>()
-    for (const a of aulas) { const k = a.nivel || 'Otros'; if (!map.has(k)) map.set(k, []); map.get(k)!.push(a) }
-    return [...map.entries()].sort((x, y) => {
-      const ix = orden.indexOf(x[0]); const iy = orden.indexOf(y[0])
-      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy)
-    })
-  }, [aulas])
+  /** Pestañas de nivel: el coordinador solo ve su nivel; el docente/estudiante solo los niveles de sus aulas. */
+  const ORDEN_NIVEL = ['Inicial', 'Primaria', 'Secundaria']
+  const nivelDeAula = (a: Aula) => nivelShort(a.level || a.nivel || '')
+  const allowedLevels = useMemo(() => {
+    if (scope.kind === 'todos') {
+      if (scope.level) return [nivelShort(scope.level)]
+      return ORDEN_NIVEL
+    }
+    const set = new Set(aulas.map(nivelDeAula).filter(Boolean))
+    return ORDEN_NIVEL.filter((l) => set.has(l))
+  }, [scope, aulas])
+  const [tabNivel, setTabNivel] = useState('')
+  useEffect(() => {
+    if (allowedLevels.length && !allowedLevels.includes(tabNivel)) setTabNivel(allowedLevels[0])
+  }, [allowedLevels, tabNivel])
+  const nivelActivo = allowedLevels.includes(tabNivel) ? tabNivel : (allowedLevels[0] ?? '')
+  const aulasTab = useMemo(() => aulas.filter((a) => nivelDeAula(a) === nivelActivo), [aulas, nivelActivo])
 
   return (
     <div>
@@ -1047,35 +1058,35 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
           ) : undefined
         }
       />
-      {aulas.length === 0 ? (
-        <EmptyStateView title="Sin aulas" message="No hay aulas disponibles para este usuario." icon={<VideoRegular />} />
+      {allowedLevels.length > 0 && (
+        <TabList selectedValue={nivelActivo} onTabSelect={(_, d) => setTabNivel(d.value as string)} style={{ marginBottom: '14px' }}>
+          {allowedLevels.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
+        </TabList>
+      )}
+      {aulasTab.length === 0 ? (
+        <EmptyStateView title="Sin aulas" message={allowedLevels.length ? `No hay aulas en el nivel ${nivelActivo}.` : 'No hay aulas disponibles para este usuario.'} icon={<VideoRegular />} />
       ) : (
-        gruposNivel.map(([nivel, lista]) => (
-          <div key={nivel} style={{ marginBottom: '26px' }}>
-            <Text weight="semibold" size={500} block style={{ marginBottom: '10px' }}>Nivel {nivel}</Text>
-            <div className={styles.grid}>
-              {lista.map((a) => (
-                <Card key={a.curso} className={styles.card} onClick={() => setSelected(a.curso)}>
-                  <div className={styles.imgWrap}>
-                    <AulaImg aula={a} className={styles.img} />
-                    {canManage && (
-                      <Button className={styles.imgBtn} size="small" appearance="secondary" icon={<ImageRegular />} onClick={(e) => { e.stopPropagation(); setImgAula(a) }} aria-label="Cambiar imagen" />
-                    )}
-                  </div>
-                  <div className={styles.body}>
-                    <Text weight="semibold" size={400}>{a.curso}</Text>
-                    <div className={styles.chips}>
-                      <span className={styles.chip}>{a.nivel}</span>
-                      <span className={styles.chip}>{a.records.length} asignatura(s)</span>
-                    </div>
-                    <Text size={200} block style={{ color: 'var(--texto-suave)' }}>Maestro Guía: {maestroGuiaDe(a) || '—'}</Text>
-                    <span className={styles.link}>Abrir aula <ArrowRightRegular /></span>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        ))
+        <div className={styles.grid}>
+          {aulasTab.map((a) => (
+            <Card key={a.curso} className={styles.card} onClick={() => setSelected(a.curso)}>
+              <div className={styles.imgWrap}>
+                <AulaImg aula={a} className={styles.img} />
+                {canManage && (
+                  <Button className={styles.imgBtn} size="small" appearance="secondary" icon={<ImageRegular />} onClick={(e) => { e.stopPropagation(); setImgAula(a) }} aria-label="Cambiar imagen" />
+                )}
+              </div>
+              <div className={styles.body}>
+                <Text weight="semibold" size={400}>{a.curso}</Text>
+                <div className={styles.chips}>
+                  <span className={styles.chip}>{a.nivel}</span>
+                  <span className={styles.chip}>{a.records.length} asignatura(s)</span>
+                </div>
+                <Text size={200} block style={{ color: 'var(--texto-suave)' }}>Maestro Guía: {maestroGuiaDe(a) || '—'}</Text>
+                <span className={styles.link}>Abrir aula <ArrowRightRegular /></span>
+              </div>
+            </Card>
+          ))}
+        </div>
       )}
 
       <Dialog open={!!seleccion} onOpenChange={(_, d) => { if (!d.open) setSelected(null) }}>
@@ -1100,7 +1111,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
                             style={{ marginLeft: '6px' }}
                             onClick={() => { setGuiaSel(seleccion.records.find((r) => r.leadTeacherId)?.leadTeacherId ?? ''); setGuiaOpen(true) }}
                           >
-                            Cambiar
+                            Asignar docente
                           </Button>
                         )}
                       </Text>
@@ -1232,7 +1243,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
       <ModalForm
         open={guiaOpen}
         onOpenChange={(o) => { if (!o) setGuiaOpen(false) }}
-        title="Maestro Guía del aula"
+        title="Asignar docente al aula"
         subtitle={`Docente encargado del curso ${seleccion?.curso ?? ''}.`}
         width={460}
         actions={
