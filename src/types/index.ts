@@ -1364,6 +1364,13 @@ export interface DocenteDocumento {
 }
 
 /** Documento oficial MINERD o aportado por docentes para la planificación. */
+export interface MinerdFragmento {
+  p: number
+  p2: number
+  a: string[]
+  t: string
+}
+
 export interface MinerdDoc {
   id: string
   /** Nivel: Comunes | Inicial | Primario | Secundario */
@@ -1380,6 +1387,10 @@ export interface MinerdDoc {
   mimeType?: string
   source: 'oficial' | 'docente'
   uploadedBy?: string
+  /** Áreas curriculares canónicas detectadas al analizar el documento. */
+  asignaturas?: string[]
+  /** Fragmentos etiquetados por asignatura (documentos subidos analizados). */
+  fragmentos?: MinerdFragmento[]
   /** Marca un documento oficial como oculto/eliminado para la plataforma. */
   hidden?: boolean
   createdAt: string

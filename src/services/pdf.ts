@@ -10,25 +10,26 @@ async function ensureWorker(): Promise<void> {
   workerReady = true
 }
 
-/** Extrae el texto de todas las páginas de un archivo PDF. */
-export async function extractPdfText(file: File): Promise<string> {
-  if (!file || file.type !== 'application/pdf') {
+/** Extrae el texto de todas las páginas (o de las primeras `maxPages`) de un archivo PDF. */
+export async function extractPdfText(file: File, maxPages?: number): Promise<string> {
+  if (!file || (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name))) {
     throw new Error('El archivo debe ser un PDF.')
   }
   await ensureWorker()
   const data = new Uint8Array(await file.arrayBuffer())
   const doc = await pdfjs.getDocument({ data }).promise
   const pages: string[] = []
-  for (let i = 1; i <= doc.numPages; i++) {
+  const limit = maxPages ? Math.min(maxPages, doc.numPages) : doc.numPages
+  for (let i = 1; i <= limit; i++) {
     const page = await doc.getPage(i)
     const content = await page.getTextContent()
     let text = ''
     for (const item of content.items) {
       if ('str' in item) text += (item as unknown as { str: string }).str + '\n'
     }
-    pages.push(text)
+    pages.push(`---- PAGINA ${i} ----\n${text}`)
   }
-  return pages.join('\n---- PAGINA ----\n')
+  return pages.join('\n')
 }
 
 /** Extrae solo el texto de la primera página (para metadatos del registro). */
