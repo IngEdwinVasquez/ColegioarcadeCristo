@@ -32,7 +32,7 @@ const currentSchoolYear = (): string => {
 }
 
 /** Repositorio de documentos de los docentes (subir, ver, modificar y eliminar). */
-export function DocumentosDocentesPage() {
+export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Inicial' | 'Primaria' | 'Secundaria' } = {}) {
   const styles = useStyles()
   const toaster = useToastController()
   const { user, role, subjects, grades, periods, teachers, teacherById } = useApp()
@@ -43,7 +43,7 @@ export function DocumentosDocentesPage() {
   const myId = user?.teacherId ?? user?.id ?? ''
   const fileRef = useRef<HTMLInputElement>(null)
   const coord = useCoordinationLevel()
-  const [nivel, setNivel] = useState('Inicial')
+  const [nivel, setNivel] = useState<string>(embeddedLevel ?? 'Inicial')
 
   const [fYear, setFYear] = useState('')
   const [fCourse, setFCourse] = useState('')
@@ -107,8 +107,10 @@ export function DocumentosDocentesPage() {
   }, [allLevelsAccess, role, coord.level, teachers, user?.id, user?.teacherId, grades])
 
   useEffect(() => {
+    const deseado = embeddedLevel && allowedLevels.includes(embeddedLevel) ? embeddedLevel : null
+    if (deseado && deseado !== nivel) { setNivel(deseado); return }
     if (allowedLevels.length && !allowedLevels.includes(nivel)) setNivel(allowedLevels[0])
-  }, [allowedLevels, nivel])
+  }, [allowedLevels, nivel, embeddedLevel])
 
   const courseOptions = useMemo(
     () => courses.filter((c) => (courseLevel.get(c) ?? '') === nivel),
@@ -245,15 +247,19 @@ export function DocumentosDocentesPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Documentos Docentes"
-        subtitle="Repositorio compartido de documentos por nivel, año educativo, curso y asignatura. Cada nivel tiene su pestaña; docentes y coordinadores gestionan su nivel."
-        actions={<Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Subir documento</Button>}
-      />
+      {!embeddedLevel && (
+        <>
+          <PageHeader
+            title="Documentos Docentes"
+            subtitle="Repositorio compartido de documentos por nivel, año educativo, curso y asignatura. Cada nivel tiene su pestaña; docentes y coordinadores gestionan su nivel."
+            actions={<Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Subir documento</Button>}
+          />
 
-      <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as string)} style={{ marginBottom: '10px' }}>
-        {allowedLevels.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
-      </TabList>
+          <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as string)} style={{ marginBottom: '10px' }}>
+            {allowedLevels.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
+          </TabList>
+        </>
+      )}
 
       <div className={styles.hint}>
         {isManager
