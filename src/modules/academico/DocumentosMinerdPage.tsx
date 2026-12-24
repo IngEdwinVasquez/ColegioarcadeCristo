@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
+import { Button, Checkbox, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
 import { ArrowUploadRegular, DeleteRegular, OpenRegular, SearchRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { ModalForm } from '../../components/shared/ModalForm'
@@ -113,6 +113,7 @@ export function DocumentosMinerdPage() {
   const [nivel, setNivel] = useState(initialNivel)
   const [fCat, setFCat] = useState('')
   const [fAsig, setFAsig] = useState(sp.get('asignatura') ?? '')
+  const [incluirGenerales, setIncluirGenerales] = useState(false)
   const [q, setQ] = useState('')
 
   const [open, setOpen] = useState(false)
@@ -136,16 +137,25 @@ export function DocumentosMinerdPage() {
     [docsCol.items, hiddenIds],
   )
 
-  const visibles = useMemo(() => {
+  const docsFiltrados = useMemo(() => {
     const query = q.trim().toLowerCase()
     return allDocs
       .filter((d) => d.nivel === nivel || d.nivel === 'Comunes')
       .filter((d) => !fCat || d.categoria === fCat)
-      .filter((d) => !fAsig || d.asignatura === 'General' || d.asignatura === fAsig)
       .filter((d) => !query || `${d.title} ${d.fileName} ${d.asignatura} ${catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)}`.toLowerCase().includes(query))
+  }, [allDocs, nivel, fCat, q])
+
+  const generalesDisponibles = useMemo(
+    () => (fAsig ? docsFiltrados.filter((d) => d.asignatura === 'General').length : 0),
+    [docsFiltrados, fAsig],
+  )
+
+  const visibles = useMemo(() => {
+    return docsFiltrados
+      .filter((d) => !fAsig || d.asignatura === fAsig || (incluirGenerales && d.asignatura === 'General'))
       .slice()
       .sort((a, b) => catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es'))
-  }, [allDocs, nivel, fCat, fAsig, q])
+  }, [docsFiltrados, fAsig, incluirGenerales, nivel])
 
   const abrirNuevo = () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
@@ -183,7 +193,10 @@ export function DocumentosMinerdPage() {
       }
       await docsCol.save(rec)
       if (q) setQ('')
-      if (fAsig && fAsig !== asignatura && asignatura !== 'General') setFAsig('')
+      if (fAsig && fAsig !== asignatura) {
+        if (asignatura === 'General') setIncluirGenerales(true)
+        else setFAsig('')
+      }
       toaster.dispatchToast('Documento agregado.', { intent: 'success' })
       setOpen(false)
     } catch (e) {
@@ -254,13 +267,26 @@ export function DocumentosMinerdPage() {
           <option value="">Todas las categorías</option>
           {cats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </Select>
-        <Select value={fAsig} onChange={(_, d) => setFAsig(d.value)} style={{ minWidth: '220px' }}>
+        <Select value={fAsig} onChange={(_, d) => { setFAsig(d.value); setIncluirGenerales(false) }} style={{ minWidth: '220px' }}>
           <option value="">Todas las asignaturas</option>
           {subjectsList.filter((s) => s !== 'General').map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
+        {fAsig && generalesDisponibles > 0 && (
+          <Checkbox
+            label={`Incluir generales (${generalesDisponibles})`}
+            checked={incluirGenerales}
+            onChange={(_, d) => setIncluirGenerales(!!d.checked)}
+          />
+        )}
         <Input value={q} onChange={(_, d) => setQ(d.value)} placeholder="Buscar documento…" contentBefore={<SearchRegular />} style={{ minWidth: '240px', flex: 1 }} />
         <Text size={200} style={{ color: 'var(--texto-suave)' }}>{visibles.length} documento(s)</Text>
       </div>
+
+      {fAsig && !incluirGenerales && generalesDisponibles > 0 && (
+        <div style={{ marginBottom: '10px', fontSize: '12.5px', color: 'var(--texto-suave)' }}>
+          Hay {generalesDisponibles} documento(s) general(es) que aplican a todas las asignaturas y no se muestran porque el filtro está en «{fAsig}». Marca «Incluir generales» para verlos.
+        </div>
+      )}
 
       {docsCol.loading ? (
         <Spinner label="Cargando documentos…" />
@@ -315,7 +341,11 @@ export function DocumentosMinerdPage() {
                 <TableRow>
                   <TableCell colSpan={6}>
                     <Text size={200} style={{ color: 'var(--texto-suave)' }}>
-                      {fCat ? 'No hay documentos en esta categoría. Pulsa «Agregar documento» para subir uno.' : 'Selecciona una categoría para ver o agregar documentos.'}
+                      {fCat
+                        ? (fAsig && !incluirGenerales && generalesDisponibles > 0
+                            ? `No hay documentos de «${fAsig}» en esta categoría. Hay ${generalesDisponibles} documento(s) general(es) que aplican a todas las asignaturas; marca «Incluir generales» para verlos.`
+                            : 'No hay documentos en esta categoría. Pulsa «Agregar documento» para subir uno.')
+                        : 'Selecciona una categoría para ver o agregar documentos.'}
                     </Text>
                   </TableCell>
                 </TableRow>
