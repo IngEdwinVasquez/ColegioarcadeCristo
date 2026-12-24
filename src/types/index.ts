@@ -1133,6 +1133,23 @@ export interface GradeRegister {
 }
 
 /** Registro de la distribución de la carga horaria por nivel (PDF subido a OneDrive). */
+export interface CargaHorariaDia {
+  dia: string
+  horarios: string[]
+}
+
+export interface CargaHorariaAsignacion {
+  id: string
+  nivel: string
+  periodoId?: string
+  teacherId: string
+  gradeId: string
+  subjectId: string
+  dias: CargaHorariaDia[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface CargaHorariaRegistro {
   id: string
   /** Nivel: Inicial | Primaria | Secundaria */

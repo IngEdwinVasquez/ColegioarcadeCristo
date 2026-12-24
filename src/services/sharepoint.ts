@@ -47,6 +47,7 @@ export const SPO_LISTS = {
   gradeRegisters: 'ARC_GradeRegisters',
   coursePages: 'ARC_CoursePages',
   cargaHoraria: 'ARC_CargaHoraria',
+  cargaHorariaAsignaciones: 'ARC_CargaHorariaAsignaciones',
   asignaturaLog: 'ARC_AsignaturaLog',
   ticGestion: 'ARC_TicGestion',
   attendanceNotes: 'ARC_AttendanceNotes',
@@ -130,7 +131,7 @@ interface GraphColumn {
   name: string
 }
 
-const PROVISION_KEY = 'arca_spo_provisioned_v21'
+const PROVISION_KEY = 'arca_spo_provisioned_v22'
 
 /** Nombre de lista → id de SharePoint (se rellena al aprovisionar o a demanda). */
 const listIds = new Map<string, string>()

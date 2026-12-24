@@ -302,7 +302,7 @@ function TeamModal({ record, open, onClose, onSaved }: { record: GradeSection | 
 }
 
 /** Panel de asignaturas de un aula, con acceso y gestión del aula de Teams. */
-export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanificarIA, onPlanificacionAnual, onChanged, puedePaseAsignatura, onPaseAsignatura }: {
+export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanificarIA, onPlanificacionAnual, onChanged, puedePaseAsignatura, onPaseAsignatura, docenteDe }: {
   subjects: GradeSection[]
   canManage: boolean
   onOpenSubject?: (g: GradeSection) => void
@@ -311,6 +311,7 @@ export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanif
   onChanged: () => void
   puedePaseAsignatura?: (g: GradeSection) => boolean
   onPaseAsignatura?: (g: GradeSection) => void
+  docenteDe?: (g: GradeSection) => string
 }) {
   const styles = useStyles()
   const toaster = useToastController()
@@ -451,6 +452,11 @@ export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanif
               <span style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg,#0082AD,#2AA9D8)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookOpenRegular /></span>
               <Text weight="semibold" size={400}>{asignaturaDe(g)}</Text>
             </div>
+            {docenteDe && (
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+                Docente: {docenteDe(g) || 'Sin asignar'}
+              </Text>
+            )}
             <div className={styles.actions}>
               {g.teamUrl ? (
                 <>
@@ -603,7 +609,7 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
     if (puedeCarga && v === 'carga') return 'carga'
     return 'aulas'
   })
-  const { user, grades, studentById, gradeById, students, periods, teacherById, teachers, refreshCatalogs } = useApp()
+  const { user, grades, subjects, studentById, gradeById, students, periods, teacherById, teachers, refreshCatalogs } = useApp()
   const gradesCol = useCollection<GradeSection>(dataService.getGrades, dataService.saveGrade)
   const assignmentsCol = useCollection<TeacherAssignment>(dataService.getTeacherAssignments)
   const enrollmentsCol = useCollection<Enrollment>(dataService.getEnrollments)
@@ -1091,6 +1097,15 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
   const nivelDocenteActivo: 'Inicial' | 'Primaria' | 'Secundaria' = nivelActivo === 'Primaria' ? 'Primaria' : nivelActivo === 'Secundario' ? 'Secundaria' : 'Inicial'
   const aulasTab = useMemo(() => aulas.filter((a) => nivelDeAula(a) === nivelActivo), [aulas, nivelActivo])
 
+  const docenteDeAsignatura = (g: GradeSection): string => {
+    const sid = subjectIdOf(g, subjects)
+    const activas = assignmentsCol.items.filter((a) => a.gradeId === g.id && a.subjectId === sid)
+    const nombres = [...new Set(activas.map((a) => a.teacherId))].map((id) => teacherById(id)?.fullName ?? '').filter(Boolean)
+    if (nombres.length) return nombres.join(', ')
+    const lead = g.leadTeacherId ? teacherById(g.leadTeacherId)?.fullName : ''
+    return lead ?? ''
+  }
+
   return (
     <div>
       <PageHeader
@@ -1122,7 +1137,10 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
       ) : puedeDocumentos && vistaAulas === 'docentes' ? (
         <DocumentosDocentesPage embeddedLevel={nivelDocenteActivo} />
       ) : puedeCarga && vistaAulas === 'carga' ? (
-        <CargaHorariaPage embeddedLevel={nivelDocenteActivo} />
+        <CargaHorariaPage
+          embeddedLevel={nivelDocenteActivo}
+          onChanged={() => { void gradesCol.refresh(); void assignmentsCol.refresh() }}
+        />
       ) : aulasTab.length === 0 ? (
         <EmptyStateView title="Sin aulas" message={allowedLevels.length ? `No hay aulas en el nivel ${nivelActivo}.` : 'No hay aulas disponibles para este usuario.'} icon={<VideoRegular />} />
       ) : (
@@ -1193,6 +1211,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
                     onChanged={() => { void gradesCol.refresh() }}
                     puedePaseAsignatura={(g) => !!user?.teacherId && assignmentsCol.items.some((a) => a.teacherId === user.teacherId && a.gradeId === g.id)}
                     onPaseAsignatura={(g) => { setPaseAsig(g); setPaseAsigOpen(true) }}
+                    docenteDe={docenteDeAsignatura}
                   />
 
                   <div style={{ marginTop: '18px' }}>
