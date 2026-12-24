@@ -8,7 +8,6 @@ import { AsignacionesPage } from '../modules/administrativo/AsignacionesPage'
 import { AcademicaTecPage } from '../modules/tecnologia/AcademicaTecPage'
 import { AnualPlanPage } from '../modules/anualPlan/AnualPlanPage'
 import { AuditoriaTicDocentesPage } from '../modules/tecnologia/AuditoriaTicDocentesPage'
-import { DocumentosDocentesPage } from '../modules/academico/DocumentosDocentesPage'
 import { ClasesPage } from '../modules/clases/ClasesPage'
 import { ClaseDetail } from '../modules/clases/ClaseDetail'
 import { PersonasPage } from '../modules/administrativo/PersonasPage'
@@ -58,7 +57,6 @@ const NAV: NavItem[] = [
   { to: '/administrativo/gestion-academica', label: 'Agregar Asignaturas', icon: <BookRegular />, group: 'Gestión' },
   { to: '/administrativo/corregir-examen', label: 'Corregir examen (IA)', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/administrativo/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
-  { to: '/administrativo/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
   { to: '/administrativo/aulas-curso', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/administrativo/personas', label: 'Personal', icon: <PeopleTeamRegular />, group: 'Personas' },
   { to: '/administrativo/siger', label: 'SIGERD', icon: <BookOpenRegular />, group: 'Personas' },
@@ -82,7 +80,7 @@ export function AdminPortal() {
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'todos' }} />} />
         <Route path="corregir-examen" element={<CorregirExamenPage />} />
         <Route path="carga-horaria" element={<CargaHorariaPage />} />
-        <Route path="documentos" element={<DocumentosDocentesPage />} />
+        <Route path="documentos" element={<Navigate to="/administrativo/aulas-curso?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/administrativo/aulas-curso?vista=documentos" replace />} />
         <Route path="planificacion" element={<AnualPlanPage />} />
         <Route path="planificacion-anual" element={<AnualPlanPage />} />
