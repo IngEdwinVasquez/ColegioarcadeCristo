@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, Navigate } from 'react-router-dom'
 import { AppShell, type NavItem } from '../components/layout/AppShell'
 import { DocenteDashboard } from '../modules/dashboard/DocenteDashboard'
 import { PlanificacionPage } from '../modules/planificacion/PlanificacionPage'
@@ -8,7 +8,6 @@ import { GradosSeccionesPage } from '../modules/planificacion/GradosSeccionesPag
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { MisAulasPage } from '../modules/docente/MisAulasPage'
 import { DocumentosDocentesPage } from '../modules/academico/DocumentosDocentesPage'
-import { DocumentosMinerdPage } from '../modules/academico/DocumentosMinerdPage'
 import { AulaPage } from '../modules/docente/AulaPage'
 import { MisClasesPage } from '../modules/docente/MisClasesPage'
 import { MiRegistroGradoPage } from '../modules/registro/RegistroGradoPage'
@@ -38,7 +37,6 @@ const NAV: NavItem[] = [
   { to: '/docentes/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico' },
   { to: '/docentes/corregir-examen', label: 'Corregir examen (IA)', icon: <BookRegular />, group: 'Académico' },
   { to: '/docentes/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
-  { to: '/docentes/documentos-minerd', label: 'Documentos MINERD', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/docentes/encuentros', label: 'Encuentros Virtuales', icon: <VideoPersonRegular />, group: 'Comunidad' },
   { to: '/docentes/comunicados', label: 'Comunicados', icon: <MegaphoneRegular />, group: 'Comunidad' },
   { to: '/docentes/chat', label: 'Mensajería', icon: <ChatRegular />, group: 'Comunidad' },
@@ -54,7 +52,7 @@ export function DocentesPortal() {
         <Route path="registro-grado" element={<MiRegistroGradoPage />} />
         <Route path="corregir-examen" element={<CorregirExamenPage />} />
         <Route path="documentos" element={<DocumentosDocentesPage />} />
-        <Route path="documentos-minerd" element={<DocumentosMinerdPage />} />
+        <Route path="documentos-minerd" element={<Navigate to="/docentes/aulas?vista=documentos" replace />} />
         <Route path="aulas/:gradeId/:section" element={<AulaPage />} />
         <Route path="aulas/:gradeId/:section/:subjectId" element={<MisClasesPage />} />
         <Route path="aulas/:gradeId/:section/:subjectId/virtual" element={<CursoAsignaturaPage />} />
