@@ -174,8 +174,6 @@ export function DocumentosMinerdPage() {
 
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
-  const [selAsig, setSelAsig] = useState('General')
-  const [selTitle, setSelTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [analysis, setAnalysis] = useState<MinerdAnalysisResult | null>(null)
@@ -274,8 +272,6 @@ export function DocumentosMinerdPage() {
   const abrirNuevo = () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
     setFile(null)
-    setSelAsig(fAsig || 'General')
-    setSelTitle('')
     setAnalysis(null)
     setAnalysisError('')
     setAnalyzing(false)
@@ -290,10 +286,6 @@ export function DocumentosMinerdPage() {
     try {
       const res = await analizarDocumentoMinerd(file)
       setAnalysis(res)
-      if (res.esOficial) {
-        const opt = subjectOptionForAreas(res.asignaturas, subjectsList)
-        if (opt) setSelAsig(opt)
-      }
     } catch (e) {
       setAnalysisError(e instanceof Error ? e.message : 'No se pudo analizar el documento.')
     } finally {
@@ -311,13 +303,14 @@ export function DocumentosMinerdPage() {
       const folder = `Documentos MINERD/${docNivel}/${fCat}`
       const up = await uploadDocenteFile(folder, file)
       const now = new Date().toISOString()
-      const asignatura = selAsig || 'General'
+      const asignatura = subjectOptionForAreas(analysis.asignaturas, subjectsList)
+      const title = (analysis.titulo || file.name.replace(/\.[^.]+$/, '')).trim()
       const rec: MinerdDoc = {
         id: genId('minerd'),
         nivel: docNivel,
         categoria: fCat,
         asignatura,
-        title: selTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
+        title,
         fileName: file.name,
         ref: up.id,
         webUrl: up.webUrl,
@@ -332,9 +325,12 @@ export function DocumentosMinerdPage() {
       }
       await docsCol.save(rec)
       if (q) setQ('')
-      if (fAsig && fAsig !== asignatura) {
-        if (asignatura === 'General') setIncluirGenerales(true)
-        else setFAsig('')
+      if (fAsig) {
+        const coincide = asignatura === fAsig || analysis.asignaturas.some((a) => areasSeleccionadas.includes(a))
+        if (!coincide) {
+          if (asignatura === 'General' || analysis.asignaturas.includes('General')) setIncluirGenerales(true)
+          else setFAsig('')
+        }
       }
       toaster.dispatchToast('Documento agregado.', { intent: 'success' })
       setOpen(false)
@@ -569,14 +565,6 @@ export function DocumentosMinerdPage() {
           <Text size={200} style={{ color: 'var(--texto-suave)' }}>Se guardará en</Text>
           <Text weight="semibold">Documentos MINERD/{docNivelActual}/{fCat}</Text>
         </div>
-        <FormField label="Asignatura" hint="Elige «General» si aplica a todas las asignaturas.">
-          <Select value={selAsig} onChange={(_, d) => setSelAsig(d.value)}>
-            {subjectsList.map((s) => <option key={s} value={s}>{s}</option>)}
-          </Select>
-        </FormField>
-        <FormField label="Título (opcional)" hint="Si lo dejas vacío se usa el nombre del archivo.">
-          <Input value={selTitle} onChange={(_, d) => setSelTitle(d.value)} placeholder="Ej. Diseño Curricular Nivel Primario" />
-        </FormField>
         <FormField label="Archivo" required hint="PDF, Word, PowerPoint, Excel o imagen.">
           <input
             ref={fileRef}
@@ -613,6 +601,7 @@ export function DocumentosMinerdPage() {
           <div className={styles.okBox}>
             <Text weight="semibold">Documento oficial del MINERD</Text>
             {analysis.institucion && <Text size={200}>Institución: {analysis.institucion}</Text>}
+            <Text size={200}>Título extraído: {analysis.titulo}</Text>
             {analysis.motivo && <Text size={200}>{analysis.motivo}</Text>}
             <Text size={200}>Asignaturas detectadas: {analysis.asignaturas.join(', ')}</Text>
             <Text size={200}>Se etiquetaron {analysis.fragmentos.length} fragmento(s) para el filtro por asignatura.</Text>
