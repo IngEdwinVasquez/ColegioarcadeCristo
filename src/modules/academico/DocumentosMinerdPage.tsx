@@ -14,13 +14,6 @@ import { genId } from '../../utils/helpers'
 import type { MinerdDoc } from '../../types'
 
 const LEVELS = ['Inicial', 'Primario', 'Secundario']
-type DocNivel = 'Inicial' | 'Primario' | 'Secundario' | 'Comunes'
-const DOC_NIVELES: { key: DocNivel; label: string }[] = [
-  { key: 'Inicial', label: 'Inicial' },
-  { key: 'Primario', label: 'Primario' },
-  { key: 'Secundario', label: 'Secundario' },
-  { key: 'Comunes', label: 'Comunes (todos los niveles)' },
-]
 
 interface Cat { key: string; label: string }
 
@@ -102,6 +95,8 @@ const useStyles = makeStyles({
   tableWrap: { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', overflow: 'hidden' },
   actions: { display: 'flex', gap: '4px', flexWrap: 'wrap' },
   hint: { background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)', border: '1px solid #CFE5F3', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '12.5px' },
+  catBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 12px', borderBottom: '1px solid var(--borde)' },
+  destino: { background: '#F3F7FB', border: '1px solid #D7E6F2', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '2px' },
 })
 
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
@@ -122,15 +117,12 @@ export function DocumentosMinerdPage() {
 
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
-  const [selNivel, setSelNivel] = useState<DocNivel>('Inicial')
-  const [selCat, setSelCat] = useState('')
   const [selAsig, setSelAsig] = useState('General')
   const [selTitle, setSelTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
-  const modalCats = useMemo(() => selNivel === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[selNivel] ?? []), [selNivel])
   const subjectsList = useMemo(() => {
     const set = new Set<string>(['General'])
     for (const s of subjects) { if (s.name?.trim()) set.add(s.name.trim()) }
@@ -156,34 +148,28 @@ export function DocumentosMinerdPage() {
   }, [allDocs, nivel, fCat, fAsig, q])
 
   const abrirNuevo = () => {
-    const catActual = fCat
-    const esComun = !!catActual && COMMON_KEYS.has(catActual)
-    const nivelInicial: DocNivel = esComun ? 'Comunes' : (nivel as DocNivel)
-    const catsNivel = nivelInicial === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[nivelInicial] ?? [])
-    const catInicial = catActual && catsNivel.some((c) => c.key === catActual) ? catActual : (catsNivel[0]?.key ?? '')
+    if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
     setFile(null)
-    setSelNivel(nivelInicial)
-    setSelCat(catInicial)
     setSelAsig(fAsig || 'General')
     setSelTitle('')
     setOpen(true)
   }
 
   const guardar = async () => {
-    if (!selNivel) { toaster.dispatchToast('Selecciona el nivel.', { intent: 'error' }); return }
-    if (!selCat) { toaster.dispatchToast('Selecciona la categoría.', { intent: 'error' }); return }
+    if (!fCat) { toaster.dispatchToast('Selecciona una categoría.', { intent: 'error' }); return }
     if (!file) { toaster.dispatchToast('Selecciona el archivo.', { intent: 'error' }); return }
     setBusy(true)
     try {
-      const docNivel = selNivel
-      const folder = `Documentos MINERD/${docNivel}/${selCat}`
+      const docNivel = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
+      const folder = `Documentos MINERD/${docNivel}/${fCat}`
       const up = await uploadDocenteFile(folder, file)
       const now = new Date().toISOString()
+      const asignatura = selAsig || 'General'
       const rec: MinerdDoc = {
         id: genId('minerd'),
         nivel: docNivel,
-        categoria: selCat,
-        asignatura: selAsig || 'General',
+        categoria: fCat,
+        asignatura,
         title: selTitle.trim() || file.name.replace(/\.[^.]+$/, ''),
         fileName: file.name,
         ref: up.id,
@@ -196,6 +182,8 @@ export function DocumentosMinerdPage() {
         updatedAt: now,
       }
       await docsCol.save(rec)
+      if (q) setQ('')
+      if (fAsig && fAsig !== asignatura && asignatura !== 'General') setFAsig('')
       toaster.dispatchToast('Documento agregado.', { intent: 'success' })
       setOpen(false)
     } catch (e) {
@@ -235,12 +223,14 @@ export function DocumentosMinerdPage() {
     }
   }
 
+  const docNivelActual = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
+  const catActualLabel = fCat ? catLabel(nivel, fCat) : ''
+
   return (
     <div>
       <PageHeader
         title="Documentos MINERD"
         subtitle="Documentos curriculares, normativos y de planificación oficiales del MINERD y aportes de los docentes, organizados por nivel, categoría y asignatura."
-        actions={<Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Agregar documento</Button>}
       />
 
       <TabList selectedValue={nivel} onTabSelect={(_, d) => { setNivel(d.value as string); setFCat('') }} style={{ marginBottom: '10px' }}>
@@ -248,7 +238,7 @@ export function DocumentosMinerdPage() {
       </TabList>
 
       <div className={styles.hint}>
-        Explora los documentos por nivel y categoría. Los documentos «Comunes» aparecen en los tres niveles. Puedes subir documentos eligiendo su nivel y categoría, y eliminar los que ya no necesites.
+        Selecciona el nivel y la categoría para ver sus documentos y poder agregar o eliminar. Los documentos «Comunes» aparecen en los tres niveles.
       </div>
 
       {hiddenRecords.length > 0 && (
@@ -276,6 +266,19 @@ export function DocumentosMinerdPage() {
         <Spinner label="Cargando documentos…" />
       ) : (
         <div className={styles.tableWrap}>
+          {fCat ? (
+            <div className={styles.catBar}>
+              <div>
+                <Text weight="semibold">{catActualLabel}</Text>
+                <Text size={200} style={{ color: 'var(--texto-suave)', marginLeft: '8px' }}>{visibles.length} documento(s)</Text>
+              </div>
+              <Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Agregar documento</Button>
+            </div>
+          ) : (
+            <div className={styles.catBar}>
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>Selecciona una categoría para agregar documentos.</Text>
+            </div>
+          )}
           <Table size="small">
             <TableHeader>
               <TableRow>
@@ -311,7 +314,9 @@ export function DocumentosMinerdPage() {
               {visibles.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6}>
-                    <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay documentos para los filtros seleccionados. Pulsa «Agregar documento» para subir uno.</Text>
+                    <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+                      {fCat ? 'No hay documentos en esta categoría. Pulsa «Agregar documento» para subir uno.' : 'Selecciona una categoría para ver o agregar documentos.'}
+                    </Text>
                   </TableCell>
                 </TableRow>
               )}
@@ -324,7 +329,7 @@ export function DocumentosMinerdPage() {
         open={open}
         onOpenChange={(o) => { if (!o) setOpen(false) }}
         title="Agregar documento MINERD"
-        subtitle="Elige el nivel, la categoría y la asignatura del documento."
+        subtitle={`Se agregará a ${docNivelActual === 'Comunes' ? 'Comunes (todos los niveles)' : nivel} · ${catActualLabel}`}
         width={620}
         actions={
           <>
@@ -335,25 +340,10 @@ export function DocumentosMinerdPage() {
           </>
         }
       >
-        <FormField label="Nivel" required>
-          <Select
-            value={selNivel}
-            onChange={(_, d) => {
-              const nv = d.value as DocNivel
-              setSelNivel(nv)
-              const lista = nv === 'Comunes' ? COMMON_CATS : (LEVEL_CATS[nv] ?? [])
-              setSelCat(lista[0]?.key ?? '')
-            }}
-          >
-            {DOC_NIVELES.map((n) => <option key={n.key} value={n.key}>{n.label}</option>)}
-          </Select>
-        </FormField>
-        <FormField label="Categoría" required hint={`Se guardará en Documentos MINERD/${selNivel}/${selCat || '…'}`}>
-          <Select value={selCat} onChange={(_, d) => setSelCat(d.value)}>
-            <option value="">Selecciona…</option>
-            {modalCats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </Select>
-        </FormField>
+        <div className={styles.destino}>
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>Se guardará en</Text>
+          <Text weight="semibold">Documentos MINERD/{docNivelActual}/{fCat}</Text>
+        </div>
         <FormField label="Asignatura" hint="Elige «General» si aplica a todas las asignaturas.">
           <Select value={selAsig} onChange={(_, d) => setSelAsig(d.value)}>
             {subjectsList.map((s) => <option key={s} value={s}>{s}</option>)}
