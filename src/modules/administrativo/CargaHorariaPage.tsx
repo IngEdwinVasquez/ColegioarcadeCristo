@@ -55,6 +55,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
     dataService.saveCargaHorariaAsignacion,
     dataService.deleteCargaHorariaAsignacion,
   )
+  const assignmentsCol = useCollection<TeacherAssignment>(dataService.getTeacherAssignments)
   const [nivelManual, setNivelManual] = useState<string>(embeddedLevel ?? 'Inicial')
   const nivel = embeddedLevel ?? nivelManual
   const [formOpen, setFormOpen] = useState(false)
@@ -117,21 +118,50 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   const resumenDias = (dias: { dia: string; horarios: string[] }[]): string =>
     dias.map((d) => `${d.dia}: ${d.horarios.join(', ')}`).join(' | ')
 
+  const levelGradeIds = useMemo(
+    () => new Set(grades.filter((g) => nivelShort(g.level || g.nivel || '') === nivel).map((g) => g.id)),
+    [grades, nivel],
+  )
+
   const docentesFiltro = useMemo(() => {
     const map = new Map<string, string>()
+    for (const t of teachers) {
+      const enNivel = (t.grades ?? []).some((id) => levelGradeIds.has(id)) || assignmentsCol.items.some((a) => a.teacherId === t.id && levelGradeIds.has(a.gradeId))
+      if (enNivel) map.set(t.id, t.fullName)
+    }
     for (const c of cargasNivel) map.set(c.teacherId, docenteNombre(c.teacherId))
     return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'))
-  }, [cargasNivel, teachers])
+  }, [teachers, levelGradeIds, assignmentsCol.items, cargasNivel])
 
-  const cursosFiltro = useMemo(
-    () => [...new Set(cargasNivel.map((c) => cursoDe(c.gradeId)))].sort((a, b) => a.localeCompare(b, 'es')),
-    [cargasNivel, grades],
-  )
+  const cursosFiltro = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of cursosNivel) set.add(c.curso)
+    for (const c of cargasNivel) set.add(cursoDe(c.gradeId))
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [cursosNivel, cargasNivel, grades])
 
-  const asignaturasFiltro = useMemo(
-    () => [...new Set(cargasNivel.map((c) => subjectNombre(c.subjectId)))].sort((a, b) => a.localeCompare(b, 'es')),
-    [cargasNivel, subjects],
-  )
+  const asignaturasFiltro = useMemo(() => {
+    const set = new Set<string>()
+    for (const g of grades) {
+      if (!esGradoValido(g)) continue
+      if (nivelShort(g.level || g.nivel || '') !== nivel) continue
+      if (filtroCurso && cursoNombre(g) !== filtroCurso) continue
+      const name = asignaturaDe(g).trim()
+      if (name && isRealSubject(name)) set.add(name)
+    }
+    for (const c of cargasNivel) {
+      if (filtroCurso && cursoDe(c.gradeId) !== filtroCurso) continue
+      set.add(subjectNombre(c.subjectId))
+    }
+    if (!filtroCurso) {
+      for (const s of subjects) if (s.nivel === nivel && s.name?.trim()) set.add(s.name.trim())
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [grades, cargasNivel, filtroCurso, nivel, subjects])
+
+  useEffect(() => {
+    if (filtroAsignatura && !asignaturasFiltro.includes(filtroAsignatura)) setFiltroAsignatura('')
+  }, [asignaturasFiltro, filtroAsignatura])
 
   const cargasFiltradas = useMemo(
     () => cargasNivel.filter((c) =>
