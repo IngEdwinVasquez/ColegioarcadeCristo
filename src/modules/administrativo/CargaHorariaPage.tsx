@@ -64,12 +64,18 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   const [fSubject, setFSubject] = useState('')
   const [diasForm, setDiasForm] = useState<DiasForm>(() => initDias())
   const [busy, setBusy] = useState(false)
+  const [filtroDocente, setFiltroDocente] = useState('')
+  const [filtroCurso, setFiltroCurso] = useState('')
+  const [filtroAsignatura, setFiltroAsignatura] = useState('')
 
   useEffect(() => {
     if (embeddedLevel) {
       setNivelManual(embeddedLevel)
       setFormOpen(false)
       setEditing(null)
+      setFiltroDocente('')
+      setFiltroCurso('')
+      setFiltroAsignatura('')
     }
   }, [embeddedLevel])
 
@@ -110,6 +116,30 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   }
   const resumenDias = (dias: { dia: string; horarios: string[] }[]): string =>
     dias.map((d) => `${d.dia}: ${d.horarios.join(', ')}`).join(' | ')
+
+  const docentesFiltro = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const c of cargasNivel) map.set(c.teacherId, docenteNombre(c.teacherId))
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'))
+  }, [cargasNivel, teachers])
+
+  const cursosFiltro = useMemo(
+    () => [...new Set(cargasNivel.map((c) => cursoDe(c.gradeId)))].sort((a, b) => a.localeCompare(b, 'es')),
+    [cargasNivel, grades],
+  )
+
+  const asignaturasFiltro = useMemo(
+    () => [...new Set(cargasNivel.map((c) => subjectNombre(c.subjectId)))].sort((a, b) => a.localeCompare(b, 'es')),
+    [cargasNivel, subjects],
+  )
+
+  const cargasFiltradas = useMemo(
+    () => cargasNivel.filter((c) =>
+      (!filtroDocente || c.teacherId === filtroDocente) &&
+      (!filtroCurso || cursoDe(c.gradeId) === filtroCurso) &&
+      (!filtroAsignatura || subjectNombre(c.subjectId) === filtroAsignatura)),
+    [cargasNivel, filtroDocente, filtroCurso, filtroAsignatura, grades, subjects],
+  )
 
   const ocupados = useMemo(() => {
     const set = new Set<string>()
@@ -360,7 +390,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
       )}
 
       {!embeddedLevel && (
-        <Select value={nivel} onChange={(_, d) => setNivelManual(d.value)} style={{ marginBottom: '12px', maxWidth: '240px' }}>
+        <Select value={nivel} onChange={(_, d) => { setNivelManual(d.value); setFiltroDocente(''); setFiltroCurso(''); setFiltroAsignatura('') }} style={{ marginBottom: '12px', maxWidth: '240px' }}>
           {NIVELES.map((n) => <option key={n} value={n}>{n}</option>)}
         </Select>
       )}
@@ -375,11 +405,31 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
         <Button appearance="primary" icon={<AddRegular />} onClick={abrirNueva}>Agregar carga horaria</Button>
       </div>
 
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
+        <Select value={filtroDocente} onChange={(_, d) => setFiltroDocente(d.value)} style={{ minWidth: '230px' }}>
+          <option value="">Todos los docentes</option>
+          {docentesFiltro.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+        </Select>
+        <Select value={filtroCurso} onChange={(_, d) => setFiltroCurso(d.value)} style={{ minWidth: '200px' }}>
+          <option value="">Todos los grados/cursos</option>
+          {cursosFiltro.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+        <Select value={filtroAsignatura} onChange={(_, d) => setFiltroAsignatura(d.value)} style={{ minWidth: '200px' }}>
+          <option value="">Todas las asignaturas</option>
+          {asignaturasFiltro.map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
+        <Text size={200} style={{ color: 'var(--texto-suave)' }}>{cargasFiltradas.length} registro(s)</Text>
+      </div>
+
       {cargasCol.loading ? (
         <Spinner label="Cargando carga horaria…" />
       ) : cargasNivel.length === 0 ? (
         <div className={styles.empty}>
           <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay carga horaria registrada para el nivel {nivel}. Pulsa «Agregar carga horaria» para crear la primera.</Text>
+        </div>
+      ) : cargasFiltradas.length === 0 ? (
+        <div className={styles.empty}>
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay carga horaria para los filtros seleccionados.</Text>
         </div>
       ) : (
         <div className={styles.tableWrap}>
@@ -394,7 +444,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cargasNivel.map((c) => (
+              {cargasFiltradas.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell>{docenteNombre(c.teacherId)}</TableCell>
                   <TableCell>{cursoDe(c.gradeId)}</TableCell>
