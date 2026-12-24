@@ -9,6 +9,7 @@ import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile } from '../../services/docenteDocs'
+import { analizarDocumentoMinerd, CONDICIONES_OFICIAL, type MinerdAnalysisResult } from '../../services/minerdAi'
 import { graphErrorMessage } from '../../services/graph'
 import { genId } from '../../utils/helpers'
 import type { MinerdDoc } from '../../types'
@@ -74,6 +75,29 @@ function areasForSubject(asig: string): string[] {
   return out
 }
 
+function subjectOptionForAreas(areas: string[], subjectsList: string[]): string {
+  const patterns: Record<string, RegExp> = {
+    'Matemática': /matemat/,
+    'Lengua Española': /\blengua\b|espanol|castell/,
+    'Ciencias Sociales': /social/,
+    'Ciencias de la Naturaleza': /naturaleza|natural/,
+    'Lenguas Extranjeras': /extranjer|ingles|frances/,
+    'Educación Artística': /artistic|artistica|\barte\b/,
+    'Música': /\bmusica\b/,
+    'Artes Escénicas': /escenic|teatro|danza/,
+    'Educación Física': /fisic/,
+    'Formación Integral Humana y Religiosa': /formacion|religio|humana/,
+  }
+  const prioritarias = areas.filter((a) => a !== 'General')
+  for (const a of prioritarias.length ? prioritarias : areas) {
+    const pat = patterns[a]
+    if (!pat) continue
+    const found = subjectsList.find((s) => pat.test(normalizeTxt(s)))
+    if (found) return found
+  }
+  return 'General'
+}
+
 const OFFICIAL_DOCS: MinerdDoc[] = [
   { id: 'minerd-of-01', nivel: 'Comunes', categoria: '01_normativa_y_evaluacion', asignatura: 'General', title: 'Manual Operativo de Centro Educativo Público', fileName: 'Manual_Operativo_Centro_Educativo_Publico.pdf', webUrl: 'https://www.sismap.gob.do/Educacion/uploads/evidencias/101b-0005809-1002.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
   { id: 'minerd-of-02', nivel: 'Comunes', categoria: '01_normativa_y_evaluacion', asignatura: 'General', title: 'Código de Ética de Centros Educativos', fileName: 'Codigo_de_Etica_Centros_Educativos.pdf', webUrl: 'https://www.ministeriodeeducacion.gob.do/docs/repositorio-de-documentaciones/atAq-codigo-de-etica-centros-educativospdf.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
@@ -117,6 +141,8 @@ const useStyles = makeStyles({
   hint: { background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)', border: '1px solid #CFE5F3', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '12.5px' },
   catBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 12px', borderBottom: '1px solid var(--borde)' },
   destino: { background: '#F3F7FB', border: '1px solid #D7E6F2', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '2px' },
+  okBox: { background: '#EAF7EE', border: '1px solid #B7E0C2', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
+  errBox: { background: '#FDF1F0', border: '1px solid #F1BDB8', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
 })
 
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
@@ -151,6 +177,9 @@ export function DocumentosMinerdPage() {
   const [selAsig, setSelAsig] = useState('General')
   const [selTitle, setSelTitle] = useState('')
   const [busy, setBusy] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analysis, setAnalysis] = useState<MinerdAnalysisResult | null>(null)
+  const [analysisError, setAnalysisError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
@@ -180,16 +209,25 @@ export function DocumentosMinerdPage() {
     [allDocs, nivel, fCat],
   )
   const docById = useMemo(() => new Map(allDocs.map((d) => [d.id, d])), [allDocs])
+  const uploadedFragments = useMemo(() => {
+    const out: MinerdFragment[] = []
+    for (const d of docsCol.items) {
+      if (d.hidden || !Array.isArray(d.fragmentos)) continue
+      for (const f of d.fragmentos) out.push({ d: d.id, p: f.p, p2: f.p2, a: f.a, t: f.t })
+    }
+    return out
+  }, [docsCol.items])
+  const allFragments = useMemo(() => [...fragments, ...uploadedFragments], [fragments, uploadedFragments])
   const queryFrag = q.trim().toLowerCase()
   const fragmentosBase = useMemo(() => {
     const ids = new Set(docsAmbito.map((d) => d.id))
-    return fragments.filter((f) => {
+    return allFragments.filter((f) => {
       if (!ids.has(f.d)) return false
       if (!queryFrag) return true
       if (f.t.toLowerCase().includes(queryFrag)) return true
       return docById.get(f.d)?.title.toLowerCase().includes(queryFrag) ?? false
     })
-  }, [fragments, docsAmbito, queryFrag, docById])
+  }, [allFragments, docsAmbito, queryFrag, docById])
   const areasSeleccionadas = useMemo(() => (fAsig ? areasForSubject(fAsig) : []), [fAsig])
   const fragmentosMateria = useMemo(
     () => (fAsig ? fragmentosBase.filter((f) => f.a.some((a) => areasSeleccionadas.includes(a))) : []),
@@ -213,32 +251,60 @@ export function DocumentosMinerdPage() {
 
   const generalesDisponibles = useMemo(() => {
     if (!fAsig) return 0
-    return docsFiltrados.filter((d) => !(d.asignatura === fAsig || docIdsConMateria.has(d.id)) && (d.asignatura === 'General' || docIdsGenerales.has(d.id))).length
-  }, [docsFiltrados, fAsig, docIdsConMateria, docIdsGenerales])
+    return docsFiltrados.filter((d) => {
+      const areas = d.asignaturas ?? []
+      const coincide = d.asignatura === fAsig || docIdsConMateria.has(d.id) || areas.some((a) => areasSeleccionadas.includes(a))
+      if (coincide) return false
+      return d.asignatura === 'General' || areas.includes('General') || docIdsGenerales.has(d.id)
+    }).length
+  }, [docsFiltrados, fAsig, docIdsConMateria, docIdsGenerales, areasSeleccionadas])
 
   const visibles = useMemo(() => {
     return docsFiltrados
       .filter((d) => {
         if (!fAsig) return true
-        if (d.asignatura === fAsig || docIdsConMateria.has(d.id)) return true
+        if (d.asignatura === fAsig || docIdsConMateria.has(d.id) || (d.asignaturas ?? []).some((a) => areasSeleccionadas.includes(a))) return true
         if (!incluirGenerales) return false
-        return d.asignatura === 'General' || docIdsGenerales.has(d.id)
+        return d.asignatura === 'General' || (d.asignaturas ?? []).includes('General') || docIdsGenerales.has(d.id)
       })
       .slice()
       .sort((a, b) => catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es'))
-  }, [docsFiltrados, fAsig, incluirGenerales, nivel, docIdsConMateria, docIdsGenerales])
+  }, [docsFiltrados, fAsig, incluirGenerales, nivel, docIdsConMateria, docIdsGenerales, areasSeleccionadas])
 
   const abrirNuevo = () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
     setFile(null)
     setSelAsig(fAsig || 'General')
     setSelTitle('')
+    setAnalysis(null)
+    setAnalysisError('')
+    setAnalyzing(false)
     setOpen(true)
+  }
+
+  const analizar = async () => {
+    if (!file) { toaster.dispatchToast('Selecciona el archivo.', { intent: 'error' }); return }
+    setAnalyzing(true)
+    setAnalysisError('')
+    setAnalysis(null)
+    try {
+      const res = await analizarDocumentoMinerd(file)
+      setAnalysis(res)
+      if (res.esOficial) {
+        const opt = subjectOptionForAreas(res.asignaturas, subjectsList)
+        if (opt) setSelAsig(opt)
+      }
+    } catch (e) {
+      setAnalysisError(e instanceof Error ? e.message : 'No se pudo analizar el documento.')
+    } finally {
+      setAnalyzing(false)
+    }
   }
 
   const guardar = async () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría.', { intent: 'error' }); return }
     if (!file) { toaster.dispatchToast('Selecciona el archivo.', { intent: 'error' }); return }
+    if (!analysis?.esOficial) { toaster.dispatchToast('Analiza el documento y verifica que sea oficial del MINERD antes de agregarlo.', { intent: 'error' }); return }
     setBusy(true)
     try {
       const docNivel = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
@@ -259,6 +325,8 @@ export function DocumentosMinerdPage() {
         mimeType: file.type,
         source: 'docente',
         uploadedBy: user?.displayName ?? user?.email ?? '',
+        asignaturas: analysis.asignaturas,
+        fragmentos: analysis.fragmentos,
         createdAt: now,
         updatedAt: now,
       }
@@ -484,10 +552,16 @@ export function DocumentosMinerdPage() {
         width={620}
         actions={
           <>
-            <Button appearance="secondary" onClick={() => setOpen(false)} disabled={busy}>Cancelar</Button>
-            <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <ArrowUploadRegular />} onClick={() => void guardar()} disabled={busy}>
-              {busy ? 'Guardando…' : 'Agregar documento'}
-            </Button>
+            <Button appearance="secondary" onClick={() => setOpen(false)} disabled={busy || analyzing}>Cancelar</Button>
+            {analysis?.esOficial ? (
+              <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <ArrowUploadRegular />} onClick={() => void guardar()} disabled={busy}>
+                {busy ? 'Guardando…' : 'Agregar documento'}
+              </Button>
+            ) : (
+              <Button appearance="primary" icon={analyzing ? <Spinner size="tiny" /> : <SearchRegular />} onClick={() => void analizar()} disabled={!file || analyzing || busy}>
+                {analyzing ? 'Analizando…' : 'Analizar documento'}
+              </Button>
+            )}
           </>
         }
       >
@@ -509,13 +583,52 @@ export function DocumentosMinerdPage() {
             type="file"
             accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
             style={{ display: 'none' }}
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null)
+              setAnalysis(null)
+              setAnalysisError('')
+            }}
           />
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button appearance="secondary" icon={<ArrowUploadRegular />} onClick={() => fileRef.current?.click()} disabled={busy}>Seleccionar archivo</Button>
+            <Button appearance="secondary" icon={<ArrowUploadRegular />} onClick={() => fileRef.current?.click()} disabled={busy || analyzing}>Seleccionar archivo</Button>
             <Text size={200} style={{ color: 'var(--texto-suave)' }}>{file ? file.name : 'Ningún archivo seleccionado'}</Text>
           </div>
         </FormField>
+
+        {file && !analysis && !analyzing && !analysisError && (
+          <Text size={200} style={{ color: 'var(--texto-suave)', display: 'block', marginBottom: '8px' }}>
+            Pulsa «Analizar documento» para verificar que sea oficial del MINERD y etiquetar su contenido por asignatura.
+          </Text>
+        )}
+        {analyzing && (
+          <div style={{ marginBottom: '8px' }}><Spinner size="small" label="Analizando documento…" /></div>
+        )}
+        {analysisError && (
+          <div className={styles.errBox}>
+            <Text weight="semibold">No se pudo analizar el documento</Text>
+            <Text size={200}>{analysisError}</Text>
+          </div>
+        )}
+        {analysis && analysis.esOficial && (
+          <div className={styles.okBox}>
+            <Text weight="semibold">Documento oficial del MINERD</Text>
+            {analysis.institucion && <Text size={200}>Institución: {analysis.institucion}</Text>}
+            {analysis.motivo && <Text size={200}>{analysis.motivo}</Text>}
+            <Text size={200}>Asignaturas detectadas: {analysis.asignaturas.join(', ')}</Text>
+            <Text size={200}>Se etiquetaron {analysis.fragmentos.length} fragmento(s) para el filtro por asignatura.</Text>
+          </div>
+        )}
+        {analysis && !analysis.esOficial && (
+          <div className={styles.errBox}>
+            <Text weight="semibold">En este sitio solo se admiten documentos oficiales del MINERD.</Text>
+            {analysis.motivo && <Text size={200}>{analysis.motivo}</Text>}
+            {analysis.pertinencia && <Text size={200}>Pertinencia estimada: {analysis.pertinencia}.</Text>}
+            <Text size={200} weight="semibold" style={{ marginTop: '4px' }}>Condiciones para ser aceptado:</Text>
+            <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: '12.5px' }}>
+              {CONDICIONES_OFICIAL.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+          </div>
+        )}
       </ModalForm>
     </div>
   )
