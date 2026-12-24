@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Button, Card, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle,
   Input, Select, Spinner, Tab, TabList, Text, Textarea, useToastController, makeStyles, tokens,
@@ -18,6 +18,7 @@ import { normalizarCursos } from '../../services/courseNormalize'
 import { PaseListaModal } from './PaseListaModal'
 import { HistorialAsistenciaModal } from './HistorialAsistenciaModal'
 import { NuevoEstudianteModal } from '../administrativo/NuevoEstudianteModal'
+import { DocumentosMinerdPage } from '../academico/DocumentosMinerdPage'
 import { useCollection } from '../../hooks/useCollection'
 import { cursoNombre, nivelShort, ordenarCursos, asignaturaDe, isRealSubject, gradoDe, seccionDe, esGradoValido, GRADOS, SECCIONES, INICIAL_GRADOS, cicloFromGrade } from '../../utils/academic'
 import { createClassTeam, listTenantTeams, resolveTeamUrl } from '../../services/teamsEdu'
@@ -577,15 +578,20 @@ export type AulaScope =
  * - `docente`: solo las aulas/asignaturas asignadas al docente.
  * - `estudiante`: solo las aulas de los cursos en que está matriculado.
  */
-export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject, onPlanificacionAnual }: {
+export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject, onPlanificacionAnual, documentosMinerd = false }: {
   scope: AulaScope
   subtitle?: string
   pageTitle?: string
   onOpenSubject?: (g: GradeSection) => void
   onPlanificacionAnual?: () => void
+  documentosMinerd?: boolean
 }) {
   const styles = useStyles()
   const toaster = useToastController()
+  const location = useLocation()
+  const qs = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const puedeDocumentos = documentosMinerd && scope.kind !== 'estudiante'
+  const [vistaAulas, setVistaAulas] = useState<'aulas' | 'documentos'>(() => (puedeDocumentos && qs.get('vista') === 'documentos' ? 'documentos' : 'aulas'))
   const { user, grades, studentById, gradeById, students, periods, teacherById, teachers, refreshCatalogs } = useApp()
   const gradesCol = useCollection<GradeSection>(dataService.getGrades, dataService.saveGrade)
   const assignmentsCol = useCollection<TeacherAssignment>(dataService.getTeacherAssignments)
@@ -632,6 +638,22 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
     }
     return todas.filter((a) => cursos.has(a.curso))
   }, [notas, scope, assignmentsCol.items, enrollmentsCol.items, studentById, gradeById])
+
+  const subjectsPorNivel = useMemo(() => {
+    const out: Record<string, string[]> = { Inicial: [], Primario: [], Secundario: [] }
+    for (const a of aulas) {
+      const lv = normNivel(a.level || a.nivel)
+      const key = lv === 'Primaria' ? 'Primario' : lv === 'Secundaria' ? 'Secundario' : lv === 'Inicial' ? 'Inicial' : ''
+      if (!key) continue
+      for (const g of a.records) {
+        if (!isRealSubject(asignaturaDe(g))) continue
+        const name = asignaturaDe(g).trim()
+        if (name && !out[key].includes(name)) out[key].push(name)
+      }
+    }
+    for (const k of Object.keys(out)) out[k].sort((a, b) => a.localeCompare(b, 'es'))
+    return out
+  }, [aulas])
 
   const canManage = scope.kind !== 'estudiante'
   const [normalizando, setNormalizando] = useState(false)
@@ -1038,11 +1060,21 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
     const set = new Set(aulas.map(nivelDeAula).filter(Boolean))
     return ORDEN_NIVEL.filter((l) => set.has(l))
   }, [scope, aulas])
-  const [tabNivel, setTabNivel] = useState('')
+  const [tabNivel, setTabNivel] = useState(() => {
+    const p = qs.get('nivel')
+    return p === 'Primario' ? 'Primaria' : p === 'Secundario' ? 'Secundaria' : (p === 'Inicial' || p === 'Primaria' || p === 'Secundaria') ? p : ''
+  })
   useEffect(() => {
     if (allowedLevels.length && !allowedLevels.includes(tabNivel)) setTabNivel(allowedLevels[0])
   }, [allowedLevels, tabNivel])
+  useEffect(() => {
+    const n = qs.get('nivel')
+    const tab = n === 'Primario' ? 'Primaria' : n === 'Secundario' ? 'Secundaria' : (n === 'Inicial' || n === 'Primaria' || n === 'Secundaria') ? n : ''
+    if (tab) setTabNivel(tab)
+    if (puedeDocumentos && qs.get('vista') === 'documentos') setVistaAulas('documentos')
+  }, [qs, puedeDocumentos])
   const nivelActivo = allowedLevels.includes(tabNivel) ? tabNivel : (allowedLevels[0] ?? '')
+  const docNivelActivo: 'Inicial' | 'Primario' | 'Secundario' = nivelActivo === 'Primaria' ? 'Primario' : nivelActivo === 'Secundario' ? 'Secundario' : 'Inicial'
   const aulasTab = useMemo(() => aulas.filter((a) => nivelDeAula(a) === nivelActivo), [aulas, nivelActivo])
 
   return (
@@ -1051,7 +1083,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
         title={pageTitle}
         subtitle={subtitle ?? 'Aulas del colegio. Entre a un aula para ver y gestionar sus asignaturas.'}
         actions={
-          scope.kind === 'todos' ? (
+          scope.kind === 'todos' && vistaAulas === 'aulas' ? (
             <Button appearance="secondary" icon={normalizando ? <Spinner size="tiny" /> : <DeleteRegular />} disabled={normalizando} onClick={() => void normalizarEnAulas()}>
               {normalizando ? 'Normalizando…' : 'Normalizar cursos'}
             </Button>
@@ -1063,7 +1095,15 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
           {allowedLevels.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
         </TabList>
       )}
-      {aulasTab.length === 0 ? (
+      {puedeDocumentos && allowedLevels.length > 0 && (
+        <TabList selectedValue={vistaAulas} onTabSelect={(_, d) => setVistaAulas(d.value as 'aulas' | 'documentos')} style={{ marginBottom: '14px' }}>
+          <Tab value="aulas">Aulas</Tab>
+          <Tab value="documentos">Documentos MINERD</Tab>
+        </TabList>
+      )}
+      {puedeDocumentos && vistaAulas === 'documentos' ? (
+        <DocumentosMinerdPage embeddedLevel={docNivelActivo} subjectsByLevel={subjectsPorNivel} />
+      ) : aulasTab.length === 0 ? (
         <EmptyStateView title="Sin aulas" message={allowedLevels.length ? `No hay aulas en el nivel ${nivelActivo}.` : 'No hay aulas disponibles para este usuario.'} icon={<VideoRegular />} />
       ) : (
         <div className={styles.grid}>
@@ -1465,6 +1505,7 @@ export function AulasViewManagement({ base, scope, pageTitle, subtitle }: { base
       scope={scope}
       pageTitle={pageTitle}
       subtitle={subtitle}
+      documentosMinerd
       onOpenSubject={(g) => navigate(`${base}/${g.id}/${encodeURIComponent(seccionDe(g))}/${subjectIdOf(g, subjects)}/virtual`)}
       onPlanificacionAnual={() => navigate(`${root}/planificacion-anual`)}
     />

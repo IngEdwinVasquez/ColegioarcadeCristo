@@ -13,7 +13,8 @@ import { analizarDocumentoMinerd, CONDICIONES_OFICIAL, type MinerdAnalysisResult
 import { firmarTexto, similitudFirmas } from '../../services/minerdDuplicates'
 import { graphErrorMessage } from '../../services/graph'
 import { genId } from '../../utils/helpers'
-import type { MinerdDoc } from '../../types'
+import { asignaturaDe, esGradoValido, isRealSubject } from '../../utils/academic'
+import type { GradeSection, MinerdDoc } from '../../types'
 
 const LEVELS = ['Inicial', 'Primario', 'Secundario']
 
@@ -139,6 +140,33 @@ const OFFICIAL_DOCS: MinerdDoc[] = [
   { id: 'minerd-of-36', nivel: 'Primario', categoria: '05_evaluacion_y_registro', asignatura: 'General', title: 'Instrumentos para la Evaluación Diagnóstica – Primer y Segundo Ciclo', fileName: 'Instrumentos_Evaluacion_Diagnostica_Primer_y_Segundo_Ciclo.pdf', webUrl: 'https://www.sismap.gob.do/Educacion/uploads/evidencias/638651201809625868-Instrumentos-Primer-y-Segundo-Ciclo.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
 ]
 
+type DocNivel = 'Inicial' | 'Primario' | 'Secundario'
+
+function nivelDocumentoDesde(v?: string): DocNivel | '' {
+  const s = (v ?? '').toLowerCase()
+  if (s.includes('inicial')) return 'Inicial'
+  if (s.includes('primar')) return 'Primario'
+  if (s.includes('secund')) return 'Secundario'
+  return ''
+}
+
+function asignaturasDeNivel(grades: GradeSection[], nivel: string): string[] {
+  const out: string[] = []
+  for (const g of grades) {
+    if (!isRealSubject(asignaturaDe(g)) || !esGradoValido(g)) continue
+    const lv = nivelDocumentoDesde(`${g.level ?? ''} ${g.nivel ?? ''}`)
+    if (lv !== nivel) continue
+    const name = asignaturaDe(g).trim()
+    if (name && !out.includes(name)) out.push(name)
+  }
+  return out.sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+interface DocumentosMinerdPageProps {
+  embeddedLevel?: DocNivel
+  subjectsByLevel?: Record<string, string[]>
+}
+
 const useStyles = makeStyles({
   filters: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' },
   tableWrap: { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', overflow: 'hidden' },
@@ -186,15 +214,15 @@ function FragmentosTable({ items, docById }: { items: MinerdFragment[]; docById:
 }
 
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
-export function DocumentosMinerdPage() {
+export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: DocumentosMinerdPageProps = {}) {
   const styles = useStyles()
   const toaster = useToastController()
-  const { user, subjects } = useApp()
+  const { user, grades } = useApp()
   const [sp] = useSearchParams()
   const docsCol = useCollection<MinerdDoc>(dataService.getMinerdDocs, dataService.saveMinerdDoc, dataService.deleteMinerdDoc)
 
   const paramNivel = sp.get('nivel') ?? ''
-  const initialNivel = paramNivel === 'Primaria' ? 'Primario' : (LEVELS.includes(paramNivel) ? paramNivel : 'Inicial')
+  const initialNivel = embeddedLevel ?? (paramNivel === 'Primaria' ? 'Primario' : (LEVELS.includes(paramNivel) ? paramNivel : 'Inicial'))
 
   const [nivel, setNivel] = useState(initialNivel)
   const [fCat, setFCat] = useState('')
@@ -221,6 +249,15 @@ export function DocumentosMinerdPage() {
     return () => { alive = false }
   }, [])
 
+  useEffect(() => {
+    if (embeddedLevel && embeddedLevel !== nivel) {
+      setNivel(embeddedLevel)
+      setFCat('')
+      setFAsig('')
+      setIncluirGenerales(false)
+    }
+  }, [embeddedLevel, nivel])
+
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -233,10 +270,18 @@ export function DocumentosMinerdPage() {
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
   const subjectsList = useMemo(() => {
+    const names = subjectsByLevel?.[nivel] ?? asignaturasDeNivel(grades, nivel)
     const set = new Set<string>(['General'])
-    for (const s of subjects) { if (s.name?.trim()) set.add(s.name.trim()) }
+    for (const s of names) { if (s?.trim()) set.add(s.trim()) }
     return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-  }, [subjects])
+  }, [subjectsByLevel, grades, nivel])
+
+  useEffect(() => {
+    if (fAsig && subjectsList.length > 1 && !subjectsList.includes(fAsig)) {
+      setFAsig('')
+      setIncluirGenerales(false)
+    }
+  }, [subjectsList, fAsig])
 
   const hiddenIds = useMemo(() => new Set(docsCol.items.filter((d) => d.hidden).map((d) => d.id)), [docsCol.items])
   const hiddenRecords = useMemo(() => docsCol.items.filter((d) => d.hidden), [docsCol.items])
@@ -488,14 +533,18 @@ export function DocumentosMinerdPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Documentos MINERD"
-        subtitle="Documentos curriculares, normativos y de planificación oficiales del MINERD y aportes de los docentes, organizados por nivel, categoría y asignatura."
-      />
+      {!embeddedLevel && (
+        <>
+          <PageHeader
+            title="Documentos MINERD"
+            subtitle="Documentos curriculares, normativos y de planificación oficiales del MINERD y aportes de los docentes, organizados por nivel, categoría y asignatura."
+          />
 
-      <TabList selectedValue={nivel} onTabSelect={(_, d) => { setNivel(d.value as string); setFCat('') }} style={{ marginBottom: '10px' }}>
-        {LEVELS.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
-      </TabList>
+          <TabList selectedValue={nivel} onTabSelect={(_, d) => { setNivel(d.value as string); setFCat('') }} style={{ marginBottom: '10px' }}>
+            {LEVELS.map((l) => <Tab key={l} value={l}>{l}</Tab>)}
+          </TabList>
+        </>
+      )}
 
       <div className={styles.hint}>
         Elige una asignatura para ver primero sus fragmentos; al marcar «Incluir generales» se muestran al final los fragmentos generales. Para ver documentos completos y poder subir un documento, selecciona «Todas las asignaturas» y una categoría.
