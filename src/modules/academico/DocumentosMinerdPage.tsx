@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Checkbox, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
 import { ArrowUploadRegular, DeleteRegular, OpenRegular, SearchRegular } from '@fluentui/react-icons'
@@ -52,6 +52,26 @@ const COMMON_KEYS = new Set(COMMON_CATS.map((c) => c.key))
 const catLabel = (nivel: string, key: string): string => {
   const all = [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])]
   return all.find((c) => c.key === key)?.label ?? key
+}
+
+interface MinerdFragment { d: string; p: number; p2: number; a: string[]; t: string }
+
+const normalizeTxt = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+function areasForSubject(asig: string): string[] {
+  const n = normalizeTxt(asig)
+  const out: string[] = []
+  const add = (a: string) => { if (!out.includes(a)) out.push(a) }
+  if (/matemat/.test(n)) add('Matemática')
+  if (/lengua|espanol|castell/.test(n)) add('Lengua Española')
+  if (/social/.test(n)) add('Ciencias Sociales')
+  else if (/naturaleza|natural|ciencias/.test(n)) add('Ciencias de la Naturaleza')
+  if (/extranjer|ingles|frances|idioma/.test(n)) add('Lenguas Extranjeras')
+  if (/artistic|arte|musica|escenic|teatro|danza|plastica|visual/.test(n)) { add('Educación Artística'); add('Música'); add('Artes Escénicas') }
+  if (/fisic/.test(n)) add('Educación Física')
+  if (/formacion|religio|humana|etica|valores/.test(n)) add('Formación Integral Humana y Religiosa')
+  if (/general/.test(n)) add('General')
+  return out
 }
 
 const OFFICIAL_DOCS: MinerdDoc[] = [
@@ -115,6 +135,16 @@ export function DocumentosMinerdPage() {
   const [fAsig, setFAsig] = useState(sp.get('asignatura') ?? '')
   const [incluirGenerales, setIncluirGenerales] = useState(false)
   const [q, setQ] = useState('')
+  const [fragments, setFragments] = useState<MinerdFragment[]>([])
+
+  useEffect(() => {
+    let alive = true
+    fetch(`${import.meta.env.BASE_URL}minerd/fragments.json`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => { if (alive) setFragments(Array.isArray(data) ? (data as MinerdFragment[]) : []) })
+      .catch(() => { /* sin fragmentos */ })
+    return () => { alive = false }
+  }, [])
 
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -145,17 +175,58 @@ export function DocumentosMinerdPage() {
       .filter((d) => !query || `${d.title} ${d.fileName} ${d.asignatura} ${catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)}`.toLowerCase().includes(query))
   }, [allDocs, nivel, fCat, q])
 
-  const generalesDisponibles = useMemo(
-    () => (fAsig ? docsFiltrados.filter((d) => d.asignatura === 'General').length : 0),
-    [docsFiltrados, fAsig],
+  const docsAmbito = useMemo(
+    () => allDocs.filter((d) => (d.nivel === nivel || d.nivel === 'Comunes') && (!fCat || d.categoria === fCat)),
+    [allDocs, nivel, fCat],
   )
+  const docById = useMemo(() => new Map(allDocs.map((d) => [d.id, d])), [allDocs])
+  const queryFrag = q.trim().toLowerCase()
+  const fragmentosBase = useMemo(() => {
+    const ids = new Set(docsAmbito.map((d) => d.id))
+    return fragments.filter((f) => {
+      if (!ids.has(f.d)) return false
+      if (!queryFrag) return true
+      if (f.t.toLowerCase().includes(queryFrag)) return true
+      return docById.get(f.d)?.title.toLowerCase().includes(queryFrag) ?? false
+    })
+  }, [fragments, docsAmbito, queryFrag, docById])
+  const areasSeleccionadas = useMemo(() => (fAsig ? areasForSubject(fAsig) : []), [fAsig])
+  const fragmentosMateria = useMemo(
+    () => (fAsig ? fragmentosBase.filter((f) => f.a.some((a) => areasSeleccionadas.includes(a))) : []),
+    [fragmentosBase, fAsig, areasSeleccionadas],
+  )
+  const fragmentosGenerales = useMemo(
+    () => (fAsig ? fragmentosBase.filter((f) => f.a.includes('General')) : []),
+    [fragmentosBase, fAsig],
+  )
+  const docIdsConMateria = useMemo(() => new Set(fragmentosMateria.map((f) => f.d)), [fragmentosMateria])
+  const docIdsGenerales = useMemo(() => new Set(fragmentosGenerales.map((f) => f.d)), [fragmentosGenerales])
+  const fragmentosVisibles = useMemo(() => {
+    if (!fAsig) return []
+    const arr = incluirGenerales ? [...fragmentosMateria, ...fragmentosGenerales] : fragmentosMateria
+    return arr.slice().sort((a, b) => {
+      const da = docById.get(a.d)?.title ?? ''
+      const db = docById.get(b.d)?.title ?? ''
+      return da.localeCompare(db, 'es') || a.p - b.p
+    })
+  }, [fAsig, incluirGenerales, fragmentosMateria, fragmentosGenerales, docById])
+
+  const generalesDisponibles = useMemo(() => {
+    if (!fAsig) return 0
+    return docsFiltrados.filter((d) => !(d.asignatura === fAsig || docIdsConMateria.has(d.id)) && (d.asignatura === 'General' || docIdsGenerales.has(d.id))).length
+  }, [docsFiltrados, fAsig, docIdsConMateria, docIdsGenerales])
 
   const visibles = useMemo(() => {
     return docsFiltrados
-      .filter((d) => !fAsig || d.asignatura === fAsig || (incluirGenerales && d.asignatura === 'General'))
+      .filter((d) => {
+        if (!fAsig) return true
+        if (d.asignatura === fAsig || docIdsConMateria.has(d.id)) return true
+        if (!incluirGenerales) return false
+        return d.asignatura === 'General' || docIdsGenerales.has(d.id)
+      })
       .slice()
       .sort((a, b) => catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es'))
-  }, [docsFiltrados, fAsig, incluirGenerales, nivel])
+  }, [docsFiltrados, fAsig, incluirGenerales, nivel, docIdsConMateria, docIdsGenerales])
 
   const abrirNuevo = () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
@@ -251,7 +322,7 @@ export function DocumentosMinerdPage() {
       </TabList>
 
       <div className={styles.hint}>
-        Selecciona el nivel y la categoría para ver sus documentos y poder agregar o eliminar. Los documentos «Comunes» aparecen en los tres niveles.
+        Selecciona el nivel y la categoría para ver sus documentos y poder agregar o eliminar. Los documentos «Comunes» aparecen en los tres niveles. Al elegir una asignatura se muestran los fragmentos de los documentos etiquetados para esa asignatura.
       </div>
 
       {hiddenRecords.length > 0 && (
@@ -352,6 +423,56 @@ export function DocumentosMinerdPage() {
               )}
             </TableBody>
           </Table>
+        </div>
+      )}
+
+      {fAsig && (
+        <div style={{ marginTop: '16px' }}>
+          <div className={styles.catBar} style={{ border: '1px solid var(--borde)', borderRadius: '12px 12px 0 0', background: 'var(--superficie)' }}>
+            <div>
+              <Text weight="semibold">Fragmentos de «{fAsig}»</Text>
+              <Text size={200} style={{ color: 'var(--texto-suave)', marginLeft: '8px' }}>{fragmentosVisibles.length} fragmento(s)</Text>
+            </div>
+            {fCat && <Text size={200} style={{ color: 'var(--texto-suave)' }}>{catActualLabel}</Text>}
+          </div>
+          <div className={styles.tableWrap} style={{ borderRadius: '0 0 12px 12px', borderTop: 'none' }}>
+            {fragmentosVisibles.length === 0 ? (
+              <div style={{ padding: '12px' }}>
+                <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+                  No hay fragmentos etiquetados para «{fAsig}» en la selección actual.
+                </Text>
+              </div>
+            ) : (
+              <Table size="small">
+                <TableHeader>
+                  <TableRow>
+                    <TableHeaderCell>Documento</TableHeaderCell>
+                    <TableHeaderCell>Páginas</TableHeaderCell>
+                    <TableHeaderCell>Asignatura</TableHeaderCell>
+                    <TableHeaderCell>Fragmento</TableHeaderCell>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fragmentosVisibles.map((f, i) => {
+                    const doc = docById.get(f.d)
+                    const href = doc?.webUrl ? `${doc.webUrl}#page=${f.p}` : undefined
+                    return (
+                      <TableRow key={`${f.d}-${f.p}-${i}`}>
+                        <TableCell>
+                          {href
+                            ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={href} target="_blank" rel="noopener noreferrer">{doc?.title ?? f.d}</Button>
+                            : (doc?.title ?? f.d)}
+                        </TableCell>
+                        <TableCell>{f.p === f.p2 ? `Pág. ${f.p}` : `Págs. ${f.p}–${f.p2}`}</TableCell>
+                        <TableCell>{f.a.join(', ')}</TableCell>
+                        <TableCell style={{ fontSize: '12.5px' }}>{f.t}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         </div>
       )}
 
