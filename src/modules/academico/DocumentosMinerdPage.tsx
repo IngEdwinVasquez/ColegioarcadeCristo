@@ -10,6 +10,7 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile } from '../../services/docenteDocs'
 import { analizarDocumentoMinerd, CONDICIONES_OFICIAL, type MinerdAnalysisResult } from '../../services/minerdAi'
+import { firmarTexto, similitudFirmas } from '../../services/minerdDuplicates'
 import { graphErrorMessage } from '../../services/graph'
 import { genId } from '../../utils/helpers'
 import type { MinerdDoc } from '../../types'
@@ -59,6 +60,7 @@ const catLabel = (nivel: string, key: string): string => {
 }
 
 interface MinerdFragment { d: string; p: number; p2: number; a: string[]; t: string }
+interface DuplicadoInfo { docId: string; titulo: string; nivel: string; categoria: string; similitud: number }
 
 const normalizeTxt = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -177,12 +179,23 @@ export function DocumentosMinerdPage() {
     return () => { alive = false }
   }, [])
 
+  useEffect(() => {
+    let alive = true
+    fetch(`${import.meta.env.BASE_URL}minerd/firmas.json`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => { if (alive && data && typeof data === 'object') setFirmasOficiales(data as Record<string, number[]>) })
+      .catch(() => { /* sin firmas */ })
+    return () => { alive = false }
+  }, [])
+
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [analysis, setAnalysis] = useState<MinerdAnalysisResult | null>(null)
   const [analysisError, setAnalysisError] = useState('')
+  const [duplicado, setDuplicado] = useState<DuplicadoInfo | null>(null)
+  const [firmasOficiales, setFirmasOficiales] = useState<Record<string, number[]>>({})
   const fileRef = useRef<HTMLInputElement>(null)
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
@@ -274,11 +287,55 @@ export function DocumentosMinerdPage() {
       .sort((a, b) => catLabel(nivel, a.categoria).localeCompare(catLabel(nivel, b.categoria), 'es') || a.title.localeCompare(b.title, 'es'))
   }, [docsFiltrados, fAsig, incluirGenerales, nivel, docIdsConMateria, docIdsGenerales, areasSeleccionadas])
 
+  const buscarDuplicado = (firma: number[]): DuplicadoInfo | null => {
+    if (!firma.length) return null
+    const candidatos: { id: string; titulo: string; nivel: string; categoria: string; firma: number[] }[] = []
+    for (const d of OFFICIAL_DOCS) {
+      if (hiddenIds.has(d.id)) continue
+      const f = firmasOficiales[d.id]
+      if (f?.length) {
+        candidatos.push({
+          id: d.id,
+          titulo: d.title,
+          nivel: d.nivel,
+          categoria: catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria),
+          firma: f,
+        })
+      }
+    }
+    for (const d of docsCol.items) {
+      if (d.hidden || d.source !== 'docente') continue
+      let f = d.firma
+      if (!f?.length) {
+        const txt = [d.title, ...(d.fragmentos ?? []).map((x) => x.t)].join(' ')
+        f = firmarTexto(txt)
+      }
+      if (f?.length) {
+        candidatos.push({
+          id: d.id,
+          titulo: d.title,
+          nivel: d.nivel,
+          categoria: catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria),
+          firma: f,
+        })
+      }
+    }
+    let best: DuplicadoInfo | null = null
+    for (const c of candidatos) {
+      const s = similitudFirmas(firma, c.firma)
+      if (s > 0.8 && (!best || s > best.similitud)) {
+        best = { docId: c.id, titulo: c.titulo, nivel: c.nivel, categoria: c.categoria, similitud: s }
+      }
+    }
+    return best
+  }
+
   const abrirNuevo = () => {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría para agregar documentos.', { intent: 'error' }); return }
     setFile(null)
     setAnalysis(null)
     setAnalysisError('')
+    setDuplicado(null)
     setAnalyzing(false)
     setOpen(true)
   }
@@ -288,6 +345,7 @@ export function DocumentosMinerdPage() {
     setAnalyzing(true)
     setAnalysisError('')
     setAnalysis(null)
+    setDuplicado(null)
     try {
       const res = await analizarDocumentoMinerd(file, {
         nivel,
@@ -297,6 +355,7 @@ export function DocumentosMinerdPage() {
         otrosKey: OTROS_CATEGORIA_KEY,
       })
       setAnalysis(res)
+      if (res.esOficial) setDuplicado(buscarDuplicado(res.firma))
     } catch (e) {
       setAnalysisError(e instanceof Error ? e.message : 'No se pudo analizar el documento.')
     } finally {
@@ -308,6 +367,7 @@ export function DocumentosMinerdPage() {
     if (!fCat) { toaster.dispatchToast('Selecciona una categoría.', { intent: 'error' }); return }
     if (!file) { toaster.dispatchToast('Selecciona el archivo.', { intent: 'error' }); return }
     if (!analysis?.esOficial) { toaster.dispatchToast('Analiza el documento y verifica que sea oficial del MINERD antes de agregarlo.', { intent: 'error' }); return }
+    if (duplicado) { toaster.dispatchToast('Este documento es demasiado similar a uno existente y no se puede agregar.', { intent: 'error' }); return }
     setBusy(true)
     try {
       const docNivel = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
@@ -331,6 +391,7 @@ export function DocumentosMinerdPage() {
         uploadedBy: user?.displayName ?? user?.email ?? '',
         asignaturas: analysis.asignaturas,
         fragmentos: analysis.fragmentos,
+        firma: analysis.firma,
         createdAt: now,
         updatedAt: now,
       }
@@ -562,12 +623,12 @@ export function DocumentosMinerdPage() {
         actions={
           <>
             <Button appearance="secondary" onClick={() => setOpen(false)} disabled={busy || analyzing}>Cancelar</Button>
-            {analysis?.esOficial ? (
+            {analysis?.esOficial && !duplicado ? (
               <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <ArrowUploadRegular />} onClick={() => void guardar()} disabled={busy}>
                 {busy ? 'Guardando…' : 'Agregar documento'}
               </Button>
             ) : (
-              <Button appearance="primary" icon={analyzing ? <Spinner size="tiny" /> : <SearchRegular />} onClick={() => void analizar()} disabled={!file || analyzing || busy}>
+              <Button appearance="primary" icon={analyzing ? <Spinner size="tiny" /> : <SearchRegular />} onClick={() => void analizar()} disabled={!file || analyzing || busy || !!duplicado}>
                 {analyzing ? 'Analizando…' : 'Analizar documento'}
               </Button>
             )}
@@ -597,6 +658,7 @@ export function DocumentosMinerdPage() {
               setFile(e.target.files?.[0] ?? null)
               setAnalysis(null)
               setAnalysisError('')
+              setDuplicado(null)
             }}
           />
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -650,9 +712,20 @@ export function DocumentosMinerdPage() {
             )}
           </div>
         )}
+        {duplicado && (
+          <div className={styles.errBox}>
+            <Text weight="semibold">No se puede agregar este documento</Text>
+            <Text size={200}>
+              Contiene información más de un 80% similar a un documento que ya existe: «{duplicado.titulo}» ({duplicado.nivel === 'Comunes' ? 'Comunes' : duplicado.nivel} · {duplicado.categoria}). Similitud estimada: {Math.round(duplicado.similitud * 100)}%.
+            </Text>
+            <Text size={200}>
+              Nota: no se admiten documentos duplicados en ninguna categoría. Si es una actualización, reemplaza o elimina el documento existente.
+            </Text>
+          </div>
+        )}
         {analysis && !analysis.esOficial && (
           <div className={styles.errBox}>
-            <Text weight="semibold">En este sitio solo se admiten documentos oficiales del MINERD.</Text>
+            <Text weight="semibold">No se puede agregar este documento: en este sitio solo se admiten documentos oficiales del MINERD.</Text>
             {analysis.motivo && <Text size={200}>{analysis.motivo}</Text>}
             {analysis.pertinencia && <Text size={200}>Pertinencia estimada: {analysis.pertinencia}.</Text>}
             <Text size={200} weight="semibold" style={{ marginTop: '4px' }}>Condiciones para ser aceptado:</Text>
