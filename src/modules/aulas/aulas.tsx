@@ -1093,8 +1093,8 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
     else if (puedeCarga && v === 'carga') setVistaAulas('carga')
   }, [qs, puedeDocumentos, puedeCarga])
   const nivelActivo = allowedLevels.includes(tabNivel) ? tabNivel : (allowedLevels[0] ?? '')
-  const docNivelActivo: 'Inicial' | 'Primario' | 'Secundario' = nivelActivo === 'Primaria' ? 'Primario' : nivelActivo === 'Secundario' ? 'Secundario' : 'Inicial'
-  const nivelDocenteActivo: 'Inicial' | 'Primaria' | 'Secundaria' = nivelActivo === 'Primaria' ? 'Primaria' : nivelActivo === 'Secundario' ? 'Secundaria' : 'Inicial'
+  const docNivelActivo: 'Inicial' | 'Primario' | 'Secundario' = nivelActivo === 'Primaria' ? 'Primario' : nivelActivo === 'Secundaria' ? 'Secundario' : 'Inicial'
+  const nivelDocenteActivo: 'Inicial' | 'Primaria' | 'Secundaria' = nivelActivo === 'Primaria' ? 'Primaria' : nivelActivo === 'Secundaria' ? 'Secundaria' : 'Inicial'
   const aulasTab = useMemo(() => aulas.filter((a) => nivelDeAula(a) === nivelActivo), [aulas, nivelActivo])
 
   const docenteDeAsignatura = (g: GradeSection): string => {

@@ -9,8 +9,8 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { graphErrorMessage } from '../../services/graph'
 import { genId } from '../../utils/helpers'
-import { asignaturaDe, cursoNombre, esGradoValido, gradoDe, nivelShort, seccionDe } from '../../utils/academic'
-import type { CargaHorariaAsignacion, GradeSection, TeacherAssignment } from '../../types'
+import { asignaturaDe, cursoNombre, esGradoValido, gradoDe, isRealSubject, nivelShort, seccionDe } from '../../utils/academic'
+import type { CargaHorariaAsignacion, GradeSection, Subject, TeacherAssignment } from '../../types'
 import type { Role } from '../../types/roles'
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']
@@ -74,7 +74,16 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   }, [embeddedLevel])
 
   const teachersList = useMemo(() => teachers.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')), [teachers])
-  const subjectsList = useMemo(() => subjects.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')), [subjects])
+  const subjectsList = useMemo(() => {
+    const set = new Set<string>()
+    for (const g of grades) {
+      if (!esGradoValido(g)) continue
+      if (nivelShort(g.level || g.nivel || '') !== nivel) continue
+      const name = asignaturaDe(g).trim()
+      if (name && isRealSubject(name)) set.add(name)
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [grades, nivel])
 
   const cursosNivel = useMemo(() => {
     const map = new Map<string, { curso: string; grado: string; seccion: string; level: string; nivel: string; ciclo?: string }>()
@@ -99,6 +108,35 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   const resumenDias = (dias: { dia: string; horarios: string[] }[]): string =>
     dias.map((d) => `${d.dia}: ${d.horarios.join(', ')}`).join(' | ')
 
+  const ocupados = useMemo(() => {
+    const set = new Set<string>()
+    if (!fCourse && !fTeacher) return set
+    for (const c of cargasCol.items) {
+      if (editing && c.id === editing.id) continue
+      const mismoCurso = !!fCourse && cursoDe(c.gradeId) === fCourse
+      const mismoDocente = !!fTeacher && c.teacherId === fTeacher
+      if (!mismoCurso && !mismoDocente) continue
+      for (const d of c.dias) for (const h of d.horarios) set.add(`${d.dia}|${h}`)
+    }
+    return set
+  }, [cargasCol.items, editing, fCourse, fTeacher, grades])
+
+  useEffect(() => {
+    setDiasForm((prev) => {
+      let changed = false
+      const next: DiasForm = {}
+      for (const dia of DIAS) {
+        const cur = prev[dia] ?? { activo: false, horarios: [] }
+        const disponibles = HORARIOS.filter((h) => !ocupados.has(`${dia}|${h}`))
+        const horarios = cur.horarios.filter((h) => disponibles.includes(h))
+        const activo = cur.activo && (disponibles.length > 0 || (!fCourse && !fTeacher))
+        if (horarios.length !== cur.horarios.length || activo !== cur.activo) changed = true
+        next[dia] = { activo, horarios }
+      }
+      return changed ? next : prev
+    })
+  }, [ocupados, fCourse, fTeacher])
+
   const abrirNueva = () => {
     setEditing(null)
     setFTeacher('')
@@ -111,7 +149,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
   const abrirEditar = (c: CargaHorariaAsignacion) => {
     setEditing(c)
     setFTeacher(c.teacherId)
-    setFSubject(c.subjectId)
+    setFSubject(subjectNombre(c.subjectId))
     const g = grades.find((x) => x.id === c.gradeId)
     setFCourse(g ? cursoNombre(g) : '')
     setDiasForm(initDias(c.dias))
@@ -186,9 +224,8 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
       toaster.dispatchToast(`Selecciona al menos un horario para ${sinHorario.dia}.`, { intent: 'error' })
       return
     }
-    const subject = subjects.find((s) => s.id === fSubject)
     const base = cursosNivel.find((c) => c.curso === fCourse)
-    if (!subject || !base) {
+    if (!base || !fSubject.trim()) {
       toaster.dispatchToast('El curso o la asignatura seleccionados no están disponibles.', { intent: 'error' })
       return
     }
@@ -196,10 +233,39 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
     const periodId = period?.id ?? ''
     setBusy(true)
     try {
+      let subject = subjects.find((s) => norm(s.name) === norm(fSubject))
+      if (!subject) {
+        subject = { id: genId('sub'), name: fSubject.trim(), shortName: fSubject.trim().slice(0, 14) }
+        await dataService.saveSubject(subject)
+      }
+      const subjectActual: Subject = subject
       const freshGrades = await dataService.getGrades()
       const existente = freshGrades.find(
-        (g) => nivelShort(g.level || g.nivel || '') === nivel && cursoNombre(g) === fCourse && norm(asignaturaDe(g)) === norm(subject.name),
+        (g) => nivelShort(g.level || g.nivel || '') === nivel && cursoNombre(g) === fCourse && norm(asignaturaDe(g)) === norm(subjectActual.name),
       )
+      const frescoCargas = await dataService.getCargaHorariaAsignaciones()
+      const conflictos: string[] = []
+      for (const d of dias) {
+        for (const h of d.horarios) {
+          const otro = frescoCargas.find(
+            (c) => c.id !== editing?.id && c.dias.some((x) => x.dia === d.dia && x.horarios.includes(h)) &&
+              (c.teacherId === fTeacher || c.gradeId === existente?.id || cursoDe(c.gradeId) === fCourse),
+          )
+          if (otro) conflictos.push(`${d.dia} ${h}`)
+        }
+      }
+      if (conflictos.length) {
+        toaster.dispatchToast(`Horario no disponible (${conflictos.join(', ')}): no se puede impartir dos asignaturas en el mismo curso al mismo tiempo ni tener al docente en dos clases a la vez.`, { intent: 'error' })
+        return
+      }
+      const dup = frescoCargas.find(
+        (c) => c.id !== editing?.id && c.nivel === nivel && c.teacherId === fTeacher && c.subjectId === subjectActual.id &&
+          (c.gradeId === existente?.id || cursoDe(c.gradeId) === fCourse),
+      )
+      if (dup) {
+        toaster.dispatchToast('Ya existe carga horaria para ese docente, curso y asignatura. Edítala en su lugar.', { intent: 'error' })
+        return
+      }
       let gradeId = existente?.id
       if (!gradeId) {
         const nuevo: GradeSection = {
@@ -210,19 +276,10 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
           level: base.level,
           nivel: base.nivel,
           ciclo: base.ciclo,
-          asignatura: subject.name,
+          asignatura: subjectActual.name,
         }
         await dataService.saveGrade(nuevo)
         gradeId = nuevo.id
-      }
-      const frescoCargas = await dataService.getCargaHorariaAsignaciones()
-      const dup = frescoCargas.find(
-        (c) => c.id !== editing?.id && c.nivel === nivel && c.teacherId === fTeacher && c.subjectId === subject.id &&
-          (c.gradeId === gradeId || cursoDe(c.gradeId) === fCourse),
-      )
-      if (dup) {
-        toaster.dispatchToast('Ya existe carga horaria para ese docente, curso y asignatura. Edítala en su lugar.', { intent: 'error' })
-        return
       }
       const now = new Date().toISOString()
       const rec: CargaHorariaAsignacion = {
@@ -231,7 +288,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
         periodoId: periodId || editing?.periodoId,
         teacherId: fTeacher,
         gradeId: gradeId as string,
-        subjectId: subject.id,
+        subjectId: subjectActual.id,
         dias,
         createdAt: editing?.createdAt ?? now,
         updatedAt: now,
@@ -384,23 +441,27 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
           <FormField label="Asignatura" required>
             <Select value={fSubject} onChange={(_, d) => setFSubject(d.value)}>
               <option value="">Selecciona…</option>
-              {subjectsList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {subjectsList.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
           </FormField>
-          <FormField label="Días y horarios de clase" required hint="Marca los días y luego uno o más horarios para cada día.">
+          <FormField label="Días y horarios de clase" required hint="Marca los días y luego uno o más horarios disponibles para cada día. No se muestran horarios ocupados del curso o del docente.">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {DIAS.map((dia) => {
                 const estado = diasForm[dia] ?? { activo: false, horarios: [] }
+                const disponibles = HORARIOS.filter((h) => !ocupados.has(`${dia}|${h}`))
+                const sinDisponibles = disponibles.length === 0 && (!!fCourse || !!fTeacher)
                 return (
                   <div key={dia} style={{ border: '1px solid var(--borde)', borderRadius: '8px', padding: '8px 10px' }}>
-                    <Checkbox label={dia} checked={estado.activo} onChange={(_, d) => setDiaActivo(dia, !!d.checked)} />
-                    {estado.activo && (
+                    <Checkbox label={dia} checked={estado.activo} disabled={sinDisponibles} onChange={(_, d) => setDiaActivo(dia, !!d.checked)} />
+                    {sinDisponibles ? (
+                      <Text size={200} style={{ marginLeft: '24px', color: 'var(--texto-suave)' }}>Sin horarios disponibles</Text>
+                    ) : estado.activo ? (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', marginLeft: '24px', marginTop: '6px' }}>
-                        {HORARIOS.map((h) => (
+                        {disponibles.map((h) => (
                           <Checkbox key={h} label={h} checked={estado.horarios.includes(h)} onChange={(_, d) => toggleHorario(dia, h, !!d.checked)} />
                         ))}
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 )
               })}
