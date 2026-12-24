@@ -152,6 +152,39 @@ const useStyles = makeStyles({
   warnBox: { background: '#FFF7E6', border: '1px solid #F0D9A8', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
 })
 
+function FragmentosTable({ items, docById }: { items: MinerdFragment[]; docById: Map<string, MinerdDoc> }) {
+  return (
+    <Table size="small">
+      <TableHeader>
+        <TableRow>
+          <TableHeaderCell>Documento</TableHeaderCell>
+          <TableHeaderCell>Páginas</TableHeaderCell>
+          <TableHeaderCell>Asignatura</TableHeaderCell>
+          <TableHeaderCell>Fragmento</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((f, i) => {
+          const doc = docById.get(f.d)
+          const href = doc?.webUrl ? `${doc.webUrl}#page=${f.p}` : undefined
+          return (
+            <TableRow key={`${f.d}-${f.p}-${i}`}>
+              <TableCell>
+                {href
+                  ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={href} target="_blank" rel="noopener noreferrer">{doc?.title ?? f.d}</Button>
+                  : (doc?.title ?? f.d)}
+              </TableCell>
+              <TableCell>{f.p === f.p2 ? `Pág. ${f.p}` : `Págs. ${f.p}–${f.p2}`}</TableCell>
+              <TableCell>{f.a.join(', ')}</TableCell>
+              <TableCell style={{ fontSize: '12.5px' }}>{f.t}</TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
+
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
 export function DocumentosMinerdPage() {
   const styles = useStyles()
@@ -255,15 +288,18 @@ export function DocumentosMinerdPage() {
   )
   const docIdsConMateria = useMemo(() => new Set(fragmentosMateria.map((f) => f.d)), [fragmentosMateria])
   const docIdsGenerales = useMemo(() => new Set(fragmentosGenerales.map((f) => f.d)), [fragmentosGenerales])
-  const fragmentosVisibles = useMemo(() => {
-    if (!fAsig) return []
-    const arr = incluirGenerales ? [...fragmentosMateria, ...fragmentosGenerales] : fragmentosMateria
-    return arr.slice().sort((a, b) => {
+  const { fragmentosMateriaOrdenados, fragmentosGeneralesOrdenados } = useMemo(() => {
+    const sortFn = (arr: MinerdFragment[]) => arr.slice().sort((a, b) => {
       const da = docById.get(a.d)?.title ?? ''
       const db = docById.get(b.d)?.title ?? ''
       return da.localeCompare(db, 'es') || a.p - b.p
     })
-  }, [fAsig, incluirGenerales, fragmentosMateria, fragmentosGenerales, docById])
+    return {
+      fragmentosMateriaOrdenados: sortFn(fragmentosMateria),
+      fragmentosGeneralesOrdenados: sortFn(fragmentosGenerales),
+    }
+  }, [fragmentosMateria, fragmentosGenerales, docById])
+  const totalFragmentosVisibles = fragmentosMateriaOrdenados.length + (incluirGenerales ? fragmentosGeneralesOrdenados.length : 0)
 
   const generalesDisponibles = useMemo(() => {
     if (!fAsig) return 0
@@ -472,13 +508,13 @@ export function DocumentosMinerdPage() {
       )}
 
       <div className={styles.filters}>
+        <Select value={fAsig} onChange={(_, d) => { setFAsig(d.value); setIncluirGenerales(false) }} style={{ minWidth: '240px' }}>
+          <option value="">Todas las asignaturas</option>
+          {subjectsList.filter((s) => s !== 'General').map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
         <Select value={fCat} onChange={(_, d) => setFCat(d.value)} style={{ minWidth: '280px' }}>
           <option value="">Todas las categorías</option>
           {cats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-        </Select>
-        <Select value={fAsig} onChange={(_, d) => { setFAsig(d.value); setIncluirGenerales(false) }} style={{ minWidth: '220px' }}>
-          <option value="">Todas las asignaturas</option>
-          {subjectsList.filter((s) => s !== 'General').map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
         {fAsig && generalesDisponibles > 0 && (
           <Checkbox
@@ -569,46 +605,36 @@ export function DocumentosMinerdPage() {
           <div className={styles.catBar} style={{ border: '1px solid var(--borde)', borderRadius: '12px 12px 0 0', background: 'var(--superficie)' }}>
             <div>
               <Text weight="semibold">Fragmentos de «{fAsig}»</Text>
-              <Text size={200} style={{ color: 'var(--texto-suave)', marginLeft: '8px' }}>{fragmentosVisibles.length} fragmento(s)</Text>
+              <Text size={200} style={{ color: 'var(--texto-suave)', marginLeft: '8px' }}>{totalFragmentosVisibles} fragmento(s)</Text>
             </div>
             {fCat && <Text size={200} style={{ color: 'var(--texto-suave)' }}>{catActualLabel}</Text>}
           </div>
           <div className={styles.tableWrap} style={{ borderRadius: '0 0 12px 12px', borderTop: 'none' }}>
-            {fragmentosVisibles.length === 0 ? (
+            <div className={styles.catBar} style={{ borderBottom: '1px solid var(--borde)' }}>
+              <Text weight="semibold">Fragmentos de la asignatura «{fAsig}»</Text>
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>{fragmentosMateriaOrdenados.length} fragmento(s)</Text>
+            </div>
+            {fragmentosMateriaOrdenados.length === 0 ? (
               <div style={{ padding: '12px' }}>
-                <Text size={200} style={{ color: 'var(--texto-suave)' }}>
-                  No hay fragmentos etiquetados para «{fAsig}» en la selección actual.
-                </Text>
+                <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay fragmentos etiquetados para «{fAsig}» en la selección actual.</Text>
               </div>
             ) : (
-              <Table size="small">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Documento</TableHeaderCell>
-                    <TableHeaderCell>Páginas</TableHeaderCell>
-                    <TableHeaderCell>Asignatura</TableHeaderCell>
-                    <TableHeaderCell>Fragmento</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fragmentosVisibles.map((f, i) => {
-                    const doc = docById.get(f.d)
-                    const href = doc?.webUrl ? `${doc.webUrl}#page=${f.p}` : undefined
-                    return (
-                      <TableRow key={`${f.d}-${f.p}-${i}`}>
-                        <TableCell>
-                          {href
-                            ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={href} target="_blank" rel="noopener noreferrer">{doc?.title ?? f.d}</Button>
-                            : (doc?.title ?? f.d)}
-                        </TableCell>
-                        <TableCell>{f.p === f.p2 ? `Pág. ${f.p}` : `Págs. ${f.p}–${f.p2}`}</TableCell>
-                        <TableCell>{f.a.join(', ')}</TableCell>
-                        <TableCell style={{ fontSize: '12.5px' }}>{f.t}</TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+              <FragmentosTable items={fragmentosMateriaOrdenados} docById={docById} />
+            )}
+            {incluirGenerales && (
+              <>
+                <div className={styles.catBar} style={{ borderTop: '1px solid var(--borde)', borderBottom: '1px solid var(--borde)' }}>
+                  <Text weight="semibold">Fragmentos generales</Text>
+                  <Text size={200} style={{ color: 'var(--texto-suave)' }}>{fragmentosGeneralesOrdenados.length} fragmento(s)</Text>
+                </div>
+                {fragmentosGeneralesOrdenados.length === 0 ? (
+                  <div style={{ padding: '12px' }}>
+                    <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay fragmentos generales en la selección actual.</Text>
+                  </div>
+                ) : (
+                  <FragmentosTable items={fragmentosGeneralesOrdenados} docById={docById} />
+                )}
+              </>
             )}
           </div>
         </div>
