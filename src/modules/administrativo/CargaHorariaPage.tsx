@@ -82,8 +82,11 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
       const name = asignaturaDe(g).trim()
       if (name && isRealSubject(name)) set.add(name)
     }
+    for (const s of subjects) {
+      if (s.nivel === nivel && s.name?.trim()) set.add(s.name.trim())
+    }
     return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-  }, [grades, nivel])
+  }, [grades, subjects, nivel])
 
   const cursosNivel = useMemo(() => {
     const map = new Map<string, { curso: string; grado: string; seccion: string; level: string; nivel: string; ciclo?: string }>()
@@ -235,7 +238,7 @@ export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?:
     try {
       let subject = subjects.find((s) => norm(s.name) === norm(fSubject))
       if (!subject) {
-        subject = { id: genId('sub'), name: fSubject.trim(), shortName: fSubject.trim().slice(0, 14) }
+        subject = { id: genId('sub'), name: fSubject.trim(), shortName: fSubject.trim().slice(0, 14), nivel }
         await dataService.saveSubject(subject)
       }
       const subjectActual: Subject = subject
