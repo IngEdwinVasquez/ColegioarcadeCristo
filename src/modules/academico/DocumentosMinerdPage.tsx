@@ -18,10 +18,13 @@ const LEVELS = ['Inicial', 'Primario', 'Secundario']
 
 interface Cat { key: string; label: string }
 
+const OTROS_CATEGORIA_KEY = '99_otros_documentos_oficiales'
+
 const COMMON_CATS: Cat[] = [
   { key: '01_normativa_y_evaluacion', label: '01 · Normativa y evaluación' },
   { key: '02_calendario_y_temporalizacion', label: '02 · Calendario y temporalización' },
   { key: '03_ejes_transversales_y_diversidad', label: '03 · Ejes transversales y diversidad' },
+  { key: OTROS_CATEGORIA_KEY, label: '99 · Otros documentos oficiales' },
 ]
 
 const LEVEL_CATS: Record<string, Cat[]> = {
@@ -144,6 +147,7 @@ const useStyles = makeStyles({
   reqBox: { background: '#F6F8FB', border: '1px solid #D7E0EA', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
   okBox: { background: '#EAF7EE', border: '1px solid #B7E0C2', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
   errBox: { background: '#FDF1F0', border: '1px solid #F1BDB8', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
+  warnBox: { background: '#FFF7E6', border: '1px solid #F0D9A8', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '4px' },
 })
 
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
@@ -285,7 +289,13 @@ export function DocumentosMinerdPage() {
     setAnalysisError('')
     setAnalysis(null)
     try {
-      const res = await analizarDocumentoMinerd(file)
+      const res = await analizarDocumentoMinerd(file, {
+        nivel,
+        categoriaKey: fCat,
+        categoriaLabel: catActualLabel,
+        categorias: cats,
+        otrosKey: OTROS_CATEGORIA_KEY,
+      })
       setAnalysis(res)
     } catch (e) {
       setAnalysisError(e instanceof Error ? e.message : 'No se pudo analizar el documento.')
@@ -374,6 +384,8 @@ export function DocumentosMinerdPage() {
 
   const docNivelActual = COMMON_KEYS.has(fCat) ? 'Comunes' : nivel
   const catActualLabel = fCat ? catLabel(nivel, fCat) : ''
+  const sugeridaLabel = analysis ? (cats.find((c) => c.key === analysis.categoriaSugerida)?.label ?? analysis.categoriaSugerida) : ''
+  const categoriaCoincide = !!analysis && analysis.categoriaSugerida === fCat
 
   return (
     <div>
@@ -615,6 +627,27 @@ export function DocumentosMinerdPage() {
             {analysis.motivo && <Text size={200}>{analysis.motivo}</Text>}
             <Text size={200}>Asignaturas detectadas: {analysis.asignaturas.join(', ')}</Text>
             <Text size={200}>Se etiquetaron {analysis.fragmentos.length} fragmento(s) para el filtro por asignatura.</Text>
+            {categoriaCoincide
+              ? <Text size={200}>Categoría: pertenece a la categoría seleccionada «{catActualLabel}».</Text>
+              : <Text size={200}>Categoría sugerida: «{sugeridaLabel}».</Text>}
+          </div>
+        )}
+        {analysis && analysis.esOficial && !categoriaCoincide && (
+          <div className={styles.warnBox}>
+            <Text weight="semibold">Este documento no pertenece a la categoría seleccionada.</Text>
+            <Text size={200}>Según el análisis, pertenece a «{sugeridaLabel}». {analysis.categoriaMotivo}</Text>
+            <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+              {analysis.categoriaSugerida === OTROS_CATEGORIA_KEY
+                ? 'No encaja en las categorías existentes; se recomienda la categoría «Otros documentos oficiales».'
+                : 'Puedes cambiarte a esa categoría antes de agregar el documento.'}
+            </Text>
+            {analysis.categoriaSugerida !== fCat && cats.some((c) => c.key === analysis.categoriaSugerida) && (
+              <div style={{ marginTop: '4px' }}>
+                <Button size="small" appearance="secondary" onClick={() => setFCat(analysis.categoriaSugerida)}>
+                  Cambiar a «{sugeridaLabel}»
+                </Button>
+              </div>
+            )}
           </div>
         )}
         {analysis && !analysis.esOficial && (
