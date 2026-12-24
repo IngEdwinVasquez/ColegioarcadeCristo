@@ -16,7 +16,7 @@ import { createClassModule } from '../../services/teamsEdu'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
 import { cursoNombre, asignaturaDe, nivelShort } from '../../utils/academic'
-import type { CoursePage, CursoActividad, CursoEntrega, CursoLabel, CursoRecurso, CursoRecursoTipo, CursoUnidad, Enrollment, GradeRegister, GradeSection, PlanificacionDinamica, SubjectPlan } from '../../types'
+import type { CoursePage, CursoActividad, CursoEntrega, CursoLabel, CursoRecurso, CursoRecursoTipo, CursoUnidad, Enrollment, GradeRegister, GradeSection, PlanificacionDinamica, SubjectPlan, TeacherAssignment } from '../../types'
 import { ModalCrearIA } from '../planificador/ModalCrearIA'
 import { planificadorService } from '../planificador/planificadorService'
 
@@ -78,11 +78,12 @@ export function CursoAsignaturaPage() {
   const toaster = useToastController()
   const params = useParams()
   const navigate = useNavigate()
-  const { user, gradeById, subjectById, students, students: allStudents, grades } = useApp()
+  const { user, gradeById, subjectById, students, students: allStudents, grades, periods, teacherById } = useApp()
   const pagesCol = useCollection<CoursePage>(dataService.getCoursePages, dataService.saveCoursePage, dataService.deleteCoursePage)
   const enrollmentsCol = useCollection<Enrollment>(dataService.getEnrollments)
   const registrosCol = useCollection<GradeRegister>(dataService.getGradeRegisters)
   const gradesCol = useCollection<GradeSection>(dataService.getGrades, dataService.saveGrade)
+  const assignmentsCol = useCollection<TeacherAssignment>(dataService.getTeacherAssignments)
   const [planOpen, setPlanOpen] = useState(false)
   const [planIaOpen, setPlanIaOpen] = useState(false)
   const [planBusy, setPlanBusy] = useState(false)
@@ -166,7 +167,21 @@ export function CursoAsignaturaPage() {
     return list.sort((a, b) => a.fullName.localeCompare(b.fullName))
   }, [allStudents, enrollmentsCol.items, gradeId])
 
-  const editable = user?.roles.some((r) => ['docente', 'admin', 'tecnologia', 'coordinacion'].includes(r)) ?? false
+  const activePeriod = periods.find((p) => p.isActive) ?? periods[0]
+  const asignacionesMateria = assignmentsCol.items.filter(
+    (a) => a.gradeId === gradeId && a.subjectId === subjectId && (!activePeriod || a.periodId === activePeriod.id || !a.periodId),
+  )
+  const docentesAsignados = [...new Set(asignacionesMateria.map((a) => a.teacherId))]
+    .map((id) => teacherById(id)?.fullName ?? '')
+    .filter(Boolean)
+  const esGestor = user?.roles.some((r) => ['admin', 'tecnologia', 'coordinacion'].includes(r)) ?? false
+  const esDocente = user?.roles.includes('docente') ?? false
+  const teacherId = user?.teacherId ?? ''
+  const asignadoDocente = !!teacherId && asignacionesMateria.some((a) => a.teacherId === teacherId)
+  const esTitularCurso = !!teacherId && !!draft && allGrades.some((g) => g.leadTeacherId === teacherId && cursoNombre(g) === draft.curso)
+  const editable = esGestor || (esDocente && (asignadoDocente || esTitularCurso))
+  const docenteTitular = esTitularCurso ? (teacherById(teacherId)?.fullName ?? user?.displayName ?? '') : ''
+  const docentesMostrar = docentesAsignados.length ? docentesAsignados : (docenteTitular ? [docenteTitular] : [])
   const registroHref = user?.roles.includes('coordinacion')
     ? '#/coordinacion/registro-grado'
     : user?.roles.includes('docente')
@@ -481,7 +496,7 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
   const entregaDe = (actividadId: string, studentId: string) => draft?.entregas.find((e) => e.actividadId === actividadId && e.studentId === studentId)
   const estudiantesVista = filtroEstudiante ? estudiantesCurso.filter((s) => s.id === filtroEstudiante) : estudiantesCurso
 
-  if (pagesCol.loading || !draft) return <Spinner label="Cargando aula virtual…" />
+  if (pagesCol.loading || assignmentsCol.loading || !draft) return <Spinner label="Cargando aula virtual…" />
 
   const courseRecs = grades.filter((g) => cursoNombre(g) === draft.curso)
   const subjectName = subject?.name ?? (gradeRec ? asignaturaDe(gradeRec) : 'Asignatura')
@@ -793,7 +808,7 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
     <div>
       <PageHeader
         title={subjectName}
-        subtitle={`Aula virtual · ${draft.curso} · recursos, actividades, entregas y calificaciones.`}
+        subtitle={`Aula virtual · ${draft.curso} · Docente: ${docentesMostrar.length ? docentesMostrar.join(', ') : 'Sin docente asignado'} · recursos, actividades, entregas y calificaciones.`}
         actions={editable ? (
           <>
             {planesClase.length === 0 && <Button appearance="secondary" icon={<SparkleRegular />} onClick={abrirPlanClase}>Crear planificación del curso</Button>}

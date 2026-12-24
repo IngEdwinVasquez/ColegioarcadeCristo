@@ -1,193 +1,292 @@
-import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Spinner, Text, Textarea, useToastController, makeStyles } from '@fluentui/react-components'
-import { ArrowUploadRegular, DeleteRegular, ArrowRightRegular, DocumentPdfRegular, PeopleTeamRegular } from '@fluentui/react-icons'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Card, Checkbox, Select, Spinner, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, makeStyles, useToastController } from '@fluentui/react-components'
+import { AddRegular, DeleteRegular, EditRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
-import { FormField } from '../../components/shared/form'
 import { ModalForm } from '../../components/shared/ModalForm'
+import { FormField } from '../../components/shared/form'
 import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
-import { uploadFile, uploadAndShare, downloadFileAsDataUrl } from '../../services/onedrive'
-import { renderPdfFirstPageToBlob, extractPdfText } from '../../services/pdf'
-import { extraerCargaHoraria, construirPlan, aplicarPlan, type PlanCarga } from '../../services/cargaHorariaAssign'
 import { graphErrorMessage } from '../../services/graph'
 import { genId } from '../../utils/helpers'
-import type { CargaHorariaRegistro, CargaResultado } from '../../types'
+import { asignaturaDe, cursoNombre, esGradoValido, gradoDe, nivelShort, seccionDe } from '../../utils/academic'
+import type { CargaHorariaAsignacion, GradeSection, TeacherAssignment } from '../../types'
+import type { Role } from '../../types/roles'
 
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']
+const HORARIOS = [
+  '8:15 - 9:00',
+  '9:00 - 9:45',
+  '9:45 - 10:30',
+  '11:00 - 11:45',
+  '11:45 - 12:30',
+  '1:30 - 2:15',
+  '2:15 - 3:00',
+  '3:00 - 3:45',
+]
 const NIVELES = ['Inicial', 'Primaria', 'Secundaria']
 
-const portadaCache = new Map<string, string>()
+const norm = (s: string): string =>
+  (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
-function CargaImg({ fileRef, className }: { fileRef?: string; className?: string }) {
-  const [src, setSrc] = useState(() => (fileRef ? portadaCache.get(fileRef) ?? '' : ''))
-  useEffect(() => {
-    if (!fileRef) { setSrc(''); return }
-    const cached = portadaCache.get(fileRef)
-    if (cached) { setSrc(cached); return }
-    let alive = true
-    downloadFileAsDataUrl(fileRef)
-      .then((d) => { portadaCache.set(fileRef, d); if (alive) setSrc(d) })
-      .catch(() => { /* sin portada */ })
-    return () => { alive = false }
-  }, [fileRef])
-  if (!src) return <div className={className} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}><DocumentPdfRegular /></div>
-  return <img src={src} alt="Portada de la distribución de la carga horaria" className={className} />
+type DiasForm = Record<string, { activo: boolean; horarios: string[] }>
+
+function initDias(initial?: { dia: string; horarios: string[] }[]): DiasForm {
+  const out: DiasForm = {}
+  for (const dia of DIAS) {
+    const found = initial?.find((d) => d.dia === dia)
+    out[dia] = { activo: !!found, horarios: found ? [...found.horarios] : [] }
+  }
+  return out
 }
 
 const useStyles = makeStyles({
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '18px' },
-  card: { padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' },
-  img: { width: '100%', height: '180px', objectFit: 'cover', display: 'block' },
-  placeholder: { width: '100%', height: '180px', background: 'linear-gradient(135deg,#0082AD,#0A1F2B)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  body: { padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' },
-  actions: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' },
+  tableWrap: { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', overflow: 'hidden' },
+  actions: { display: 'flex', gap: '4px', flexWrap: 'wrap' },
+  empty: { border: '1px solid var(--borde)', borderRadius: '12px', padding: '14px', background: 'var(--superficie)' },
 })
 
-/**
- * Distribución de la carga horaria por nivel: permite subir el PDF de cada nivel
- * (Inicial, Primaria, Secundaria), crear el registro y asignar docentes/asignaturas.
- */
-export function CargaHorariaPage({ embeddedLevel }: { embeddedLevel?: 'Inicial' | 'Primaria' | 'Secundaria' } = {}) {
+export function CargaHorariaPage({ embeddedLevel, onChanged }: { embeddedLevel?: 'Inicial' | 'Primaria' | 'Secundaria'; onChanged?: () => void } = {}) {
   const styles = useStyles()
   const toaster = useToastController()
   const { grades, subjects, teachers, periods, refreshCatalogs } = useApp()
-  const col = useCollection<CargaHorariaRegistro>(dataService.getCargaHoraria, dataService.saveCargaHoraria, dataService.deleteCargaHoraria)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [notas, setNotas] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [target, setTarget] = useState<string | null>(null)
-  const [procesando, setProcesando] = useState<string | null>(null)
-  const [plan, setPlan] = useState<PlanCarga | null>(null)
-  const [planNivel, setPlanNivel] = useState('')
-  const [aplicando, setAplicando] = useState(false)
-  const nivelesVisibles = embeddedLevel ? [embeddedLevel] : NIVELES
+  const cargasCol = useCollection<CargaHorariaAsignacion>(
+    dataService.getCargaHorariaAsignaciones,
+    dataService.saveCargaHorariaAsignacion,
+    dataService.deleteCargaHorariaAsignacion,
+  )
+  const [nivelManual, setNivelManual] = useState<string>(embeddedLevel ?? 'Inicial')
+  const nivel = embeddedLevel ?? nivelManual
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<CargaHorariaAsignacion | null>(null)
+  const [fTeacher, setFTeacher] = useState('')
+  const [fCourse, setFCourse] = useState('')
+  const [fSubject, setFSubject] = useState('')
+  const [diasForm, setDiasForm] = useState<DiasForm>(() => initDias())
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!embeddedLevel) return
-    setPlan(null)
-    setPlanNivel('')
-    setTarget(null)
-    setNotas('')
+    if (embeddedLevel) {
+      setNivelManual(embeddedLevel)
+      setFormOpen(false)
+      setEditing(null)
+    }
   }, [embeddedLevel])
 
-  const registroDe = (nivel: string) => col.items.find((r) => r.nivel === nivel)
+  const teachersList = useMemo(() => teachers.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')), [teachers])
+  const subjectsList = useMemo(() => subjects.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')), [subjects])
 
-  const elegirArchivo = (nivel: string) => {
-    setTarget(nivel)
-    setNotas(registroDe(nivel)?.notas ?? '')
-    fileRef.current?.click()
+  const cursosNivel = useMemo(() => {
+    const map = new Map<string, { curso: string; grado: string; seccion: string; level: string; nivel: string; ciclo?: string }>()
+    for (const g of grades) {
+      if (!esGradoValido(g)) continue
+      if (nivelShort(g.level || g.nivel || '') !== nivel) continue
+      const curso = cursoNombre(g)
+      if (!curso || map.has(curso)) continue
+      map.set(curso, { curso, grado: gradoDe(g), seccion: seccionDe(g), level: g.level, nivel: g.nivel ?? nivel, ciclo: g.ciclo })
+    }
+    return [...map.values()].sort((a, b) => a.curso.localeCompare(b.curso, 'es'))
+  }, [grades, nivel])
+
+  const cargasNivel = useMemo(() => cargasCol.items.filter((c) => c.nivel === nivel), [cargasCol.items, nivel])
+
+  const docenteNombre = (id: string): string => teachers.find((t) => t.id === id)?.fullName ?? id
+  const subjectNombre = (id: string): string => subjects.find((s) => s.id === id)?.name ?? id
+  const cursoDe = (gradeId: string): string => {
+    const g = grades.find((x) => x.id === gradeId)
+    return g ? cursoNombre(g) : gradeId
+  }
+  const resumenDias = (dias: { dia: string; horarios: string[] }[]): string =>
+    dias.map((d) => `${d.dia}: ${d.horarios.join(', ')}`).join(' | ')
+
+  const abrirNueva = () => {
+    setEditing(null)
+    setFTeacher('')
+    setFCourse('')
+    setFSubject('')
+    setDiasForm(initDias())
+    setFormOpen(true)
   }
 
-  const subir = async (file: File | undefined) => {
-    if (!file || !target) return
-    if (file.type !== 'application/pdf') {
-      toaster.dispatchToast('El archivo debe ser un PDF.', { intent: 'error' })
-      if (fileRef.current) fileRef.current.value = ''
+  const abrirEditar = (c: CargaHorariaAsignacion) => {
+    setEditing(c)
+    setFTeacher(c.teacherId)
+    setFSubject(c.subjectId)
+    const g = grades.find((x) => x.id === c.gradeId)
+    setFCourse(g ? cursoNombre(g) : '')
+    setDiasForm(initDias(c.dias))
+    setFormOpen(true)
+  }
+
+  const setDiaActivo = (dia: string, activo: boolean) => {
+    setDiasForm((prev) => ({
+      ...prev,
+      [dia]: activo ? { activo: true, horarios: prev[dia]?.horarios ?? [] } : { activo: false, horarios: [] },
+    }))
+  }
+
+  const toggleHorario = (dia: string, horario: string, checked: boolean) => {
+    setDiasForm((prev) => {
+      const cur = prev[dia] ?? { activo: true, horarios: [] }
+      const horarios = checked
+        ? [...new Set([...cur.horarios, horario])].sort((a, b) => HORARIOS.indexOf(a) - HORARIOS.indexOf(b))
+        : cur.horarios.filter((h) => h !== horario)
+      return { ...prev, [dia]: { activo: true, horarios } }
+    })
+  }
+
+  const actualizarDocente = async (teacherId: string, period: (typeof periods)[number] | undefined) => {
+    const asignaciones = await dataService.getTeacherAssignments()
+    const mias = asignaciones.filter((a) => a.teacherId === teacherId && (!period || a.periodId === period.id || !a.periodId))
+    const freshTeachers = await dataService.getTeachers()
+    const teacher = freshTeachers.find((t) => t.id === teacherId)
+    if (teacher) {
+      await dataService.saveTeacher({
+        ...teacher,
+        grades: [...new Set(mias.map((a) => a.gradeId))],
+        subjects: [...new Set(mias.map((a) => a.subjectId))],
+      })
+    }
+    const users = await dataService.getUsers()
+    const cuenta = (teacher?.userId && users.find((u) => u.id === teacher.userId)) || users.find((u) => u.teacherId === teacherId)
+    if (cuenta && !cuenta.roles.includes('docente')) {
+      await dataService.saveUser({
+        ...cuenta,
+        teacherId,
+        roles: [...new Set<Role>([...cuenta.roles, 'docente'])],
+        updatedAt: new Date().toISOString(),
+      })
+    }
+  }
+
+  const quitarAsignacion = async (teacherId: string, gradeId: string, subjectId: string, periodId: string) => {
+    const todas = await dataService.getTeacherAssignments()
+    for (const a of todas) {
+      if (a.teacherId === teacherId && a.gradeId === gradeId && a.subjectId === subjectId && (!periodId || a.periodId === periodId || !a.periodId)) {
+        await dataService.deleteTeacherAssignment(a.id)
+      }
+    }
+  }
+
+  const guardar = async () => {
+    if (!fTeacher || !fCourse || !fSubject) {
+      toaster.dispatchToast('Selecciona docente, curso y asignatura.', { intent: 'error' })
       return
     }
-    const nivel = target
-    setBusy(nivel)
-    try {
-      const ref = await uploadAndShare('Carga horaria', file)
-      let portadaRef: string | undefined
-      try {
-        const blob = await renderPdfFirstPageToBlob(file, 600)
-        if (blob) portadaRef = (await uploadFile('Carga horaria/Portadas', `${nivel}.jpg`, blob)).id
-      } catch { /* sin portada */ }
-      const prev = registroDe(nivel)
-      const ahora = new Date().toISOString()
-      const reg: CargaHorariaRegistro = {
-        id: prev?.id ?? genId('ch'),
-        nivel,
-        titulo: `Distribución de la carga horaria · Nivel ${nivel}`,
-        archivoNombre: file.name,
-        archivoRef: ref.id,
-        archivoUrl: ref.webUrl,
-        portadaRef: portadaRef ?? prev?.portadaRef,
-        notas: notas.trim() || undefined,
-        resultado: undefined,
-        createdAt: prev?.createdAt ?? ahora,
-        updatedAt: ahora,
-      }
-      await col.save(reg)
-      toaster.dispatchToast(`PDF del Nivel ${nivel} ${prev ? 'actualizado' : 'registrado'} en la plataforma.`, { intent: 'success' })
-    } catch (e) {
-      toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
-    } finally {
-      setBusy(null)
-      if (fileRef.current) fileRef.current.value = ''
+    const dias = DIAS.filter((d) => diasForm[d]?.activo).map((d) => ({
+      dia: d,
+      horarios: [...new Set(diasForm[d].horarios)].sort((a, b) => HORARIOS.indexOf(a) - HORARIOS.indexOf(b)),
+    }))
+    if (!dias.length) {
+      toaster.dispatchToast('Selecciona al menos un día con sus horarios.', { intent: 'error' })
+      return
     }
-  }
-
-  const eliminar = async (nivel: string) => {
-    const reg = registroDe(nivel)
-    if (!reg) return
-    setBusy(nivel)
-    try {
-      await col.remove(reg.id)
-      toaster.dispatchToast(`Registro del Nivel ${nivel} eliminado.`, { intent: 'success' })
-    } catch (e) {
-      toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
-    } finally {
-      setBusy(null)
+    const sinHorario = dias.find((d) => d.horarios.length === 0)
+    if (sinHorario) {
+      toaster.dispatchToast(`Selecciona al menos un horario para ${sinHorario.dia}.`, { intent: 'error' })
+      return
     }
-  }
-
-  /** Analiza el PDF del nivel y construye un plan de asignación (sin aplicar). */
-  const procesar = async (nivel: string) => {
-    const reg = registroDe(nivel)
-    if (!reg?.archivoRef) { toaster.dispatchToast(`Sube primero el PDF del Nivel ${nivel}.`, { intent: 'error' }); return }
-    setProcesando(nivel)
-    try {
-      const dataUrl = await downloadFileAsDataUrl(reg.archivoRef)
-      const blob = await (await fetch(dataUrl)).blob()
-      const file = new File([blob], reg.archivoNombre ?? `${nivel}.pdf`, { type: 'application/pdf' })
-      const texto = await extractPdfText(file)
-      const filas = await extraerCargaHoraria(texto, nivel)
-      if (filas.length === 0) { toaster.dispatchToast('No se detectaron docentes en el PDF.', { intent: 'error' }); return }
-      const nuevoPlan = construirPlan(nivel, filas, { grades, subjects, teachers, periods })
-      setPlan(nuevoPlan)
-      setPlanNivel(nivel)
-    } catch (e) {
-      toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
-    } finally {
-      setProcesando(null)
+    const subject = subjects.find((s) => s.id === fSubject)
+    const base = cursosNivel.find((c) => c.curso === fCourse)
+    if (!subject || !base) {
+      toaster.dispatchToast('El curso o la asignatura seleccionados no están disponibles.', { intent: 'error' })
+      return
     }
-  }
-
-  /** Aplica el plan: crea cursos/asignaturas y reasigna docentes. */
-  const aplicar = async () => {
-    if (!plan) return
-    setAplicando(true)
+    const period = periods.find((p) => p.isActive) ?? periods[0]
+    const periodId = period?.id ?? ''
+    setBusy(true)
     try {
-      const r = await aplicarPlan(plan, { grades, subjects, teachers, periods })
-      const resultado: CargaResultado = {
-        aplicadoEn: new Date().toISOString(),
-        docentesEmparejados: plan.docentes.filter((d) => d.docenteId).length,
-        asignacionesCreadas: r.asignacionesCreadas,
-        asignacionesEliminadas: r.asignacionesEliminadas,
-        cursosCreados: r.cursosCreados,
-        asignaturasCreadas: r.asignaturasCreadas,
-        titularesAsignados: r.titularesAsignados,
-        detalle: plan.docentes.map((d) => ({
-          docente: d.nombreCarga,
-          docenteNombre: d.docenteNombre,
-          grado: d.gradoTexto,
-          items: d.items.map((it) => ({ asignatura: it.asignatura, cursos: it.cursos })),
-        })),
-      }
-      const reg = registroDe(plan.nivel)
-      if (reg) await col.save({ ...reg, resultado, updatedAt: new Date().toISOString() })
-      await Promise.all([refreshCatalogs(), col.refresh()])
-      toaster.dispatchToast(
-        `Carga horaria aplicada: ${r.cursosCreados} Curso/Aula nuevo(s), ${r.asignaturasCreadas} asignatura(s) nueva(s), ${r.asignacionesCreadas} asignación(es) creada(s), ${r.asignacionesEliminadas} retirada(s), ${r.titularesAsignados} titular(es) de aula.`,
-        { intent: 'success' },
+      const freshGrades = await dataService.getGrades()
+      const existente = freshGrades.find(
+        (g) => nivelShort(g.level || g.nivel || '') === nivel && cursoNombre(g) === fCourse && norm(asignaturaDe(g)) === norm(subject.name),
       )
-      setPlan(null)
+      let gradeId = existente?.id
+      if (!gradeId) {
+        const nuevo: GradeSection = {
+          id: genId('g'),
+          name: fCourse,
+          grado: base.grado,
+          section: base.seccion,
+          level: base.level,
+          nivel: base.nivel,
+          ciclo: base.ciclo,
+          asignatura: subject.name,
+        }
+        await dataService.saveGrade(nuevo)
+        gradeId = nuevo.id
+      }
+      const frescoCargas = await dataService.getCargaHorariaAsignaciones()
+      const dup = frescoCargas.find(
+        (c) => c.id !== editing?.id && c.nivel === nivel && c.teacherId === fTeacher && c.subjectId === subject.id &&
+          (c.gradeId === gradeId || cursoDe(c.gradeId) === fCourse),
+      )
+      if (dup) {
+        toaster.dispatchToast('Ya existe carga horaria para ese docente, curso y asignatura. Edítala en su lugar.', { intent: 'error' })
+        return
+      }
+      const now = new Date().toISOString()
+      const rec: CargaHorariaAsignacion = {
+        id: editing?.id ?? genId('cha'),
+        nivel,
+        periodoId: periodId || editing?.periodoId,
+        teacherId: fTeacher,
+        gradeId: gradeId as string,
+        subjectId: subject.id,
+        dias,
+        createdAt: editing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      await cargasCol.save(rec)
+      if (editing && (editing.teacherId !== rec.teacherId || editing.gradeId !== rec.gradeId || editing.subjectId !== rec.subjectId)) {
+        const sigue = frescoCargas.some(
+          (c) => c.id !== editing.id && c.teacherId === editing.teacherId && c.gradeId === editing.gradeId && c.subjectId === editing.subjectId,
+        )
+        if (!sigue) await quitarAsignacion(editing.teacherId, editing.gradeId, editing.subjectId, periodId)
+        await actualizarDocente(editing.teacherId, period)
+      }
+      const todasAsg = await dataService.getTeacherAssignments()
+      const ya = todasAsg.find(
+        (a) => a.teacherId === rec.teacherId && a.gradeId === rec.gradeId && a.subjectId === rec.subjectId && (!period || a.periodId === period.id || !a.periodId),
+      )
+      if (!ya) {
+        const nuevaAsg: TeacherAssignment = {
+          id: genId('ta'),
+          teacherId: rec.teacherId,
+          gradeId: rec.gradeId,
+          subjectId: rec.subjectId,
+          periodId: period?.id ?? '',
+        }
+        await dataService.saveTeacherAssignment(nuevaAsg)
+      }
+      await actualizarDocente(rec.teacherId, period)
+      await refreshCatalogs()
+      onChanged?.()
+      toaster.dispatchToast(editing ? 'Carga horaria actualizada.' : 'Carga horaria agregada.', { intent: 'success' })
+      setFormOpen(false)
     } catch (e) {
       toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
     } finally {
-      setAplicando(false)
+      setBusy(false)
+    }
+  }
+
+  const eliminar = async (c: CargaHorariaAsignacion) => {
+    if (!window.confirm(`¿Eliminar la carga horaria de ${docenteNombre(c.teacherId)} en ${subjectNombre(c.subjectId)} (${cursoDe(c.gradeId)})?`)) return
+    setBusy(true)
+    try {
+      const period = periods.find((p) => p.isActive) ?? periods[0]
+      await cargasCol.remove(c.id)
+      const fresco = await dataService.getCargaHorariaAsignaciones()
+      const sigue = fresco.some((x) => x.teacherId === c.teacherId && x.gradeId === c.gradeId && x.subjectId === c.subjectId)
+      if (!sigue) await quitarAsignacion(c.teacherId, c.gradeId, c.subjectId, period?.id ?? '')
+      await actualizarDocente(c.teacherId, period)
+      await refreshCatalogs()
+      onChanged?.()
+      toaster.dispatchToast('Carga horaria eliminada.', { intent: 'success' })
+    } catch (e) {
+      toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -196,148 +295,118 @@ export function CargaHorariaPage({ embeddedLevel }: { embeddedLevel?: 'Inicial' 
       {!embeddedLevel && (
         <PageHeader
           title="Carga horaria"
-          subtitle="Distribución de la carga horaria por nivel (Inicial, Primaria y Secundaria). Sube el PDF de cada nivel y asígnalo a los docentes y aulas correspondientes."
+          subtitle="Asigna manualmente la carga horaria por docente, curso, asignatura, días y horarios."
         />
       )}
 
-      <input ref={fileRef} type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => void subir(e.target.files?.[0])} />
+      {!embeddedLevel && (
+        <Select value={nivel} onChange={(_, d) => setNivelManual(d.value)} style={{ marginBottom: '12px', maxWidth: '240px' }}>
+          {NIVELES.map((n) => <option key={n} value={n}>{n}</option>)}
+        </Select>
+      )}
 
-      {col.loading ? <Spinner label="Cargando…" /> : (
-        <div className={styles.grid}>
-          {nivelesVisibles.map((nivel) => {
-            const reg = registroDe(nivel)
-            return (
-              <Card key={nivel} className={styles.card}>
-                {reg?.portadaRef
-                  ? <CargaImg fileRef={reg.portadaRef} className={styles.img} />
-                  : <div className={styles.placeholder}><DocumentPdfRegular /></div>}
-                <div className={styles.body}>
-                  <Text weight="semibold" size={400}>Nivel {nivel}</Text>
-                  {reg ? (
-                    <>
-                      <Text size={200} style={{ color: 'var(--texto-suave)' }}>{reg.archivoNombre}</Text>
-                      <Text size={200} style={{ color: 'var(--texto-suave)' }}>Actualizado: {reg.updatedAt.slice(0, 10)}</Text>
-                      {reg.notas && <Text size={200}>Notas: {reg.notas}</Text>}
-                    </>
-                  ) : (
-                    <Text size={200} style={{ color: 'var(--texto-suave)' }}>Aún no hay PDF registrado para este nivel.</Text>
-                  )}
-                  <div className={styles.actions}>
-                    <Button
-                      appearance={reg ? 'secondary' : 'primary'}
-                      icon={busy === nivel ? <Spinner size="tiny" /> : <ArrowUploadRegular />}
-                      disabled={busy === nivel}
-                      onClick={() => elegirArchivo(nivel)}
-                    >
-                      {busy === nivel ? 'Subiendo…' : reg ? 'Reemplazar PDF' : 'Subir PDF'}
-                    </Button>
-                    {reg?.archivoUrl && (
-                      <Button size="small" appearance="secondary" icon={<ArrowRightRegular />} as="a" href={reg.archivoUrl} target="_blank" rel="noopener noreferrer">Ver / Descargar</Button>
-                    )}
-                    {reg && !reg.resultado && (
-                      <Button
-                        size="small"
-                        appearance="primary"
-                        icon={procesando === nivel ? <Spinner size="tiny" /> : <PeopleTeamRegular />}
-                        disabled={procesando === nivel}
-                        onClick={() => void procesar(nivel)}
-                      >
-                        {procesando === nivel ? 'Analizando…' : 'Asignar docentes y asignaturas'}
-                      </Button>
-                    )}
-                    {reg && <Button size="small" appearance="subtle" icon={<DeleteRegular />} disabled={busy === nivel} onClick={() => void eliminar(nivel)}>Eliminar</Button>}
-                  </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <div>
+          <Text weight="semibold" size={400}>Carga horaria · Nivel {nivel}</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
+            Al guardar, el docente queda asignado a la asignatura en Aulas Virtuales con sus permisos correspondientes.
+          </Text>
+        </div>
+        <Button appearance="primary" icon={<AddRegular />} onClick={abrirNueva}>Agregar carga horaria</Button>
+      </div>
 
-                  {reg?.resultado && (
-                    <div style={{ borderTop: '1px solid var(--borde)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <Text weight="semibold" size={300} block>Información generada</Text>
-                      <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
-                        Aplicado: {reg.resultado.aplicadoEn.slice(0, 10)} · {reg.resultado.docentesEmparejados} docente(s) · {reg.resultado.cursosCreados} Curso/Aula nuevo(s) · {reg.resultado.asignacionesCreadas} asignación(es) creada(s) · {reg.resultado.asignacionesEliminadas} retirada(s) · {reg.resultado.titularesAsignados} titular(es) de aula · {reg.resultado.asignaturasCreadas} asignatura(s) nueva(s)
-                      </Text>
-                      <Text size={200} block style={{ color: '#B45309' }}>Asignación aplicada. Para volver a procesar, reemplaza el PDF.</Text>
-                      <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
-                        {reg.resultado.detalle.map((d, i) => (
-                          <div key={i} style={{ marginBottom: '6px' }}>
-                            <Text size={200} block><strong>{d.docenteNombre ?? d.docente}</strong>{d.grado ? ` — ${d.grado}` : ''}</Text>
-                            {d.items.length === 0
-                              ? <Text size={200} block style={{ color: 'var(--texto-suave)' }}>Docente de aula (sin asignaturas).</Text>
-                              : d.items.map((it, j) => <Text key={j} size={200} block>• {it.asignatura}: {it.cursos.join(', ') || '—'}</Text>)}
-                          </div>
-                        ))}
-                      </div>
+      {cargasCol.loading ? (
+        <Spinner label="Cargando carga horaria…" />
+      ) : cargasNivel.length === 0 ? (
+        <div className={styles.empty}>
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay carga horaria registrada para el nivel {nivel}. Pulsa «Agregar carga horaria» para crear la primera.</Text>
+        </div>
+      ) : (
+        <div className={styles.tableWrap}>
+          <Table size="small">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>Docente</TableHeaderCell>
+                <TableHeaderCell>Curso o grado</TableHeaderCell>
+                <TableHeaderCell>Asignatura</TableHeaderCell>
+                <TableHeaderCell>Días y horarios</TableHeaderCell>
+                <TableHeaderCell>Acciones</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cargasNivel.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell>{docenteNombre(c.teacherId)}</TableCell>
+                  <TableCell>{cursoDe(c.gradeId)}</TableCell>
+                  <TableCell>{subjectNombre(c.subjectId)}</TableCell>
+                  <TableCell style={{ fontSize: '12.5px' }}>{resumenDias(c.dias)}</TableCell>
+                  <TableCell>
+                    <div className={styles.actions}>
+                      <Button size="small" appearance="secondary" icon={<EditRegular />} onClick={() => abrirEditar(c)} disabled={busy}>Modificar</Button>
+                      <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminar(c)} disabled={busy}>Eliminar</Button>
                     </div>
-                  )}
-                </div>
-              </Card>
-            )
-          })}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       )}
 
-      {target && (
-        <Card style={{ marginTop: '16px', padding: '16px' }}>
-          <Text weight="semibold" size={300} block style={{ marginBottom: '6px' }}>Nota para el Nivel {target} (opcional)</Text>
-          <FormField label="Notas">
-            <Textarea value={notas} resize="vertical" onChange={(_, d) => setNotas(d.value)} placeholder="Observaciones sobre la carga horaria de este nivel…" />
-          </FormField>
-          <Text size={200} style={{ color: 'var(--texto-suave)' }}>Se guardará junto al registro cuando subas el PDF.</Text>
-        </Card>
-      )}
-
       <ModalForm
-        open={!!plan}
-        onOpenChange={(o) => { if (!o && !aplicando) setPlan(null) }}
-        title={`Asignar docentes y asignaturas · Nivel ${planNivel}`}
-        subtitle="Revisa el resultado antes de aplicarlo. Se crearán los cursos/asignaturas que falten en Aulas por curso y cada docente quedará con las asignaturas de la carga horaria."
-        width={860}
+        open={formOpen}
+        onOpenChange={(o) => { if (!o) setFormOpen(false) }}
+        title={editing ? 'Modificar carga horaria' : 'Agregar carga horaria'}
+        subtitle={`Nivel ${nivel} · selecciona docente, curso o grado, asignatura, días y horarios de clase.`}
+        width={820}
         actions={
           <>
-            <Button appearance="secondary" onClick={() => setPlan(null)} disabled={aplicando}>Cancelar</Button>
-            <Button appearance="primary" icon={aplicando ? <Spinner size="tiny" /> : <PeopleTeamRegular />} disabled={aplicando} onClick={() => void aplicar()}>
-              {aplicando ? 'Aplicando…' : 'Aplicar'}
+            <Button appearance="secondary" onClick={() => setFormOpen(false)} disabled={busy}>Cancelar</Button>
+            <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <AddRegular />} onClick={() => void guardar()} disabled={busy}>
+              {busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Agregar carga horaria'}
             </Button>
           </>
         }
       >
-        {plan && (
-          <>
-            <Text size={300} block>
-              <strong>{plan.docentes.filter((d) => d.docenteId).length}</strong> docente(s) emparejado(s) ·{' '}
-              <strong>{plan.cursosNuevos}</strong> Curso/Aula nuevo(s) ·{' '}
-              <strong>{plan.totalAsignaciones}</strong> asignación(es) de asignatura ·{' '}
-              <strong>{plan.totalTitulares}</strong> titular(es) de aula ·{' '}
-              <strong>{plan.asignaturasNuevas.length}</strong> asignatura(s) nueva(s)
-              {plan.asignaturasNuevas.length > 0 ? `: ${plan.asignaturasNuevas.join(', ')}` : ''}
-            </Text>
-            {plan.advertencias.length > 0 && (
-              <div style={{ background: '#FFF4CE', border: '1px solid #B45309', borderRadius: '8px', padding: '10px 12px' }}>
-                <Text weight="semibold" size={200} block>Advertencias</Text>
-                {plan.advertencias.map((w, i) => <Text key={i} size={200} block>• {w}</Text>)}
-              </div>
-            )}
-            {plan.docentes.some((d) => !d.docenteId) && (
-              <div style={{ background: '#FDE7E9', border: '1px solid #B42318', borderRadius: '8px', padding: '10px 12px' }}>
-                <Text weight="semibold" size={200} block style={{ color: '#B42318' }}>Docentes no encontrados ({plan.docentes.filter((d) => !d.docenteId).length})</Text>
-                {plan.docentes.filter((d) => !d.docenteId).map((d, i) => <Text key={i} size={200} block style={{ color: '#B42318' }}>• {d.nombreCarga}</Text>)}
-                <Button size="small" appearance="secondary" as="a" href="https://admin.cloud.microsoft/?source=applauncher#/users" target="_blank" rel="noopener noreferrer" style={{ marginTop: '6px' }}>Crear en Microsoft 365</Button>
-                <Text size={200} block style={{ color: '#B42318', marginTop: '4px' }}>Créelos en Microsoft 365 y vuelva a procesar para asignarles rol, asignaturas y cursos.</Text>
-              </div>
-            )}
-            <div style={{ maxHeight: '420px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {plan.docentes.map((d, i) => (
-                <div key={i} style={{ border: '1px solid var(--borde)', borderRadius: '10px', padding: '10px 12px' }}>
-                  <Text weight="semibold" size={300} block>
-                    {d.docenteNombre ?? d.nombreCarga}{d.docenteId ? '' : ' (no encontrado)'}{d.ambiguo ? ' · ambiguo' : ''}
-                  </Text>
-                  {!d.docenteId && <Text size={200} block style={{ color: '#B42318' }}>En la carga horaria: "{d.nombreCarga}" — no coincide con ningún docente.</Text>}
-                  {d.items.map((it, j) => (
-                    <Text key={j} size={200} block>• {it.asignatura}{it.nuevaAsignatura ? ' (nueva)' : ''}: {it.cursos.join(', ') || '—'}</Text>
-                  ))}
-                </div>
-              ))}
+        <Card style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <FormField label="Docente" required>
+            <Select value={fTeacher} onChange={(_, d) => setFTeacher(d.value)}>
+              <option value="">Selecciona…</option>
+              {teachersList.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Curso o grado" required>
+            <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)}>
+              <option value="">Selecciona…</option>
+              {cursosNivel.map((c) => <option key={c.curso} value={c.curso}>{c.curso}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Asignatura" required>
+            <Select value={fSubject} onChange={(_, d) => setFSubject(d.value)}>
+              <option value="">Selecciona…</option>
+              {subjectsList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Días y horarios de clase" required hint="Marca los días y luego uno o más horarios para cada día.">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {DIAS.map((dia) => {
+                const estado = diasForm[dia] ?? { activo: false, horarios: [] }
+                return (
+                  <div key={dia} style={{ border: '1px solid var(--borde)', borderRadius: '8px', padding: '8px 10px' }}>
+                    <Checkbox label={dia} checked={estado.activo} onChange={(_, d) => setDiaActivo(dia, !!d.checked)} />
+                    {estado.activo && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', marginLeft: '24px', marginTop: '6px' }}>
+                        {HORARIOS.map((h) => (
+                          <Checkbox key={h} label={h} checked={estado.horarios.includes(h)} onChange={(_, d) => toggleHorario(dia, h, !!d.checked)} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
-          </>
-        )}
+          </FormField>
+        </Card>
       </ModalForm>
     </div>
   )
