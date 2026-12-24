@@ -19,6 +19,7 @@ import { PaseListaModal } from './PaseListaModal'
 import { HistorialAsistenciaModal } from './HistorialAsistenciaModal'
 import { NuevoEstudianteModal } from '../administrativo/NuevoEstudianteModal'
 import { DocumentosMinerdPage } from '../academico/DocumentosMinerdPage'
+import { DocumentosDocentesPage } from '../academico/DocumentosDocentesPage'
 import { useCollection } from '../../hooks/useCollection'
 import { cursoNombre, nivelShort, ordenarCursos, asignaturaDe, isRealSubject, gradoDe, seccionDe, esGradoValido, GRADOS, SECCIONES, INICIAL_GRADOS, cicloFromGrade } from '../../utils/academic'
 import { createClassTeam, listTenantTeams, resolveTeamUrl } from '../../services/teamsEdu'
@@ -572,6 +573,8 @@ export type AulaScope =
   | { kind: 'docente'; teacherId: string }
   | { kind: 'estudiante'; studentId: string }
 
+type VistaAulas = 'aulas' | 'documentos' | 'docentes'
+
 /**
  * Vista de aulas (un aula por curso) con imagen y sus asignaturas.
  * - `todos`: todas las aulas (opcionalmente filtradas por nivel).
@@ -591,7 +594,10 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
   const location = useLocation()
   const qs = useMemo(() => new URLSearchParams(location.search), [location.search])
   const puedeDocumentos = documentosMinerd && scope.kind !== 'estudiante'
-  const [vistaAulas, setVistaAulas] = useState<'aulas' | 'documentos'>(() => (puedeDocumentos && qs.get('vista') === 'documentos' ? 'documentos' : 'aulas'))
+  const [vistaAulas, setVistaAulas] = useState<VistaAulas>(() => {
+    const v = qs.get('vista')
+    return puedeDocumentos && (v === 'documentos' || v === 'docentes') ? v : 'aulas'
+  })
   const { user, grades, studentById, gradeById, students, periods, teacherById, teachers, refreshCatalogs } = useApp()
   const gradesCol = useCollection<GradeSection>(dataService.getGrades, dataService.saveGrade)
   const assignmentsCol = useCollection<TeacherAssignment>(dataService.getTeacherAssignments)
@@ -1071,10 +1077,12 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
     const n = qs.get('nivel')
     const tab = n === 'Primario' ? 'Primaria' : n === 'Secundario' ? 'Secundaria' : (n === 'Inicial' || n === 'Primaria' || n === 'Secundaria') ? n : ''
     if (tab) setTabNivel(tab)
-    if (puedeDocumentos && qs.get('vista') === 'documentos') setVistaAulas('documentos')
+    const v = qs.get('vista')
+    if (puedeDocumentos && (v === 'documentos' || v === 'docentes')) setVistaAulas(v)
   }, [qs, puedeDocumentos])
   const nivelActivo = allowedLevels.includes(tabNivel) ? tabNivel : (allowedLevels[0] ?? '')
   const docNivelActivo: 'Inicial' | 'Primario' | 'Secundario' = nivelActivo === 'Primaria' ? 'Primario' : nivelActivo === 'Secundario' ? 'Secundario' : 'Inicial'
+  const nivelDocenteActivo: 'Inicial' | 'Primaria' | 'Secundaria' = nivelActivo === 'Primaria' ? 'Primaria' : nivelActivo === 'Secundario' ? 'Secundaria' : 'Inicial'
   const aulasTab = useMemo(() => aulas.filter((a) => nivelDeAula(a) === nivelActivo), [aulas, nivelActivo])
 
   return (
@@ -1096,13 +1104,16 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
         </TabList>
       )}
       {puedeDocumentos && allowedLevels.length > 0 && (
-        <TabList selectedValue={vistaAulas} onTabSelect={(_, d) => setVistaAulas(d.value as 'aulas' | 'documentos')} style={{ marginBottom: '14px' }}>
+        <TabList selectedValue={vistaAulas} onTabSelect={(_, d) => setVistaAulas(d.value as VistaAulas)} style={{ marginBottom: '14px' }}>
           <Tab value="aulas">Aulas</Tab>
           <Tab value="documentos">Documentos MINERD</Tab>
+          <Tab value="docentes">Documentos Docentes</Tab>
         </TabList>
       )}
       {puedeDocumentos && vistaAulas === 'documentos' ? (
         <DocumentosMinerdPage embeddedLevel={docNivelActivo} subjectsByLevel={subjectsPorNivel} />
+      ) : puedeDocumentos && vistaAulas === 'docentes' ? (
+        <DocumentosDocentesPage embeddedLevel={nivelDocenteActivo} />
       ) : aulasTab.length === 0 ? (
         <EmptyStateView title="Sin aulas" message={allowedLevels.length ? `No hay aulas en el nivel ${nivelActivo}.` : 'No hay aulas disponibles para este usuario.'} icon={<VideoRegular />} />
       ) : (

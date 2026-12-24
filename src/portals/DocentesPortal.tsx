@@ -7,7 +7,6 @@ import { PlanificadorSemanal } from '../modules/planificacion/PlanificadorSemana
 import { GradosSeccionesPage } from '../modules/planificacion/GradosSeccionesPage'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { MisAulasPage } from '../modules/docente/MisAulasPage'
-import { DocumentosDocentesPage } from '../modules/academico/DocumentosDocentesPage'
 import { AulaPage } from '../modules/docente/AulaPage'
 import { MisClasesPage } from '../modules/docente/MisClasesPage'
 import { MiRegistroGradoPage } from '../modules/registro/RegistroGradoPage'
@@ -29,14 +28,12 @@ import {
   SparkleRegular,
   VideoRegular,
   BookRegular,
-  DocumentPdfRegular,
 } from '@fluentui/react-icons'
 
 const NAV: NavItem[] = [
   { to: '/docentes', label: 'Inicio', icon: <HomeRegular />, end: true, group: 'General' },
   { to: '/docentes/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico' },
   { to: '/docentes/corregir-examen', label: 'Corregir examen (IA)', icon: <BookRegular />, group: 'Académico' },
-  { to: '/docentes/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
   { to: '/docentes/encuentros', label: 'Encuentros Virtuales', icon: <VideoPersonRegular />, group: 'Comunidad' },
   { to: '/docentes/comunicados', label: 'Comunicados', icon: <MegaphoneRegular />, group: 'Comunidad' },
   { to: '/docentes/chat', label: 'Mensajería', icon: <ChatRegular />, group: 'Comunidad' },
@@ -51,7 +48,7 @@ export function DocentesPortal() {
         <Route path="aulas" element={<MisAulasPage />} />
         <Route path="registro-grado" element={<MiRegistroGradoPage />} />
         <Route path="corregir-examen" element={<CorregirExamenPage />} />
-        <Route path="documentos" element={<DocumentosDocentesPage />} />
+        <Route path="documentos" element={<Navigate to="/docentes/aulas?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/docentes/aulas?vista=documentos" replace />} />
         <Route path="aulas/:gradeId/:section" element={<AulaPage />} />
         <Route path="aulas/:gradeId/:section/:subjectId" element={<MisClasesPage />} />
