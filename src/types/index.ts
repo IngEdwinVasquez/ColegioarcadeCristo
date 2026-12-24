@@ -1391,6 +1391,8 @@ export interface MinerdDoc {
   asignaturas?: string[]
   /** Fragmentos etiquetados por asignatura (documentos subidos analizados). */
   fragmentos?: MinerdFragmento[]
+  /** Firma de contenido para detectar documentos duplicados. */
+  firma?: number[]
   /** Marca un documento oficial como oculto/eliminado para la plataforma. */
   hidden?: boolean
   createdAt: string
