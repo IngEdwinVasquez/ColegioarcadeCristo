@@ -7,6 +7,7 @@ export interface MinerdAnalysisResult {
   esOficial: boolean
   confianza: number
   institucion: string
+  titulo: string
   motivo: string
   pertinencia: 'alta' | 'media' | 'baja' | ''
   asignaturas: string[]
@@ -158,9 +159,10 @@ export async function analizarDocumentoMinerd(file: File): Promise<MinerdAnalysi
   }
 
   const prompt = `Analiza el documento "${file.name}" (${fileExt(file) || 'formato'}) como analista del MINERD y devuelve SOLO JSON válido:
-{"esOficial":true|false,"confianza":0-100,"institucion":"...","motivo":"...","pertinencia":"alta|media|baja","asignaturas":["General"],"fragmentos":[{"pagina":1,"paginaFin":1,"asignatura":"General","extracto":"máx. 300 caracteres"}]}
+{"esOficial":true|false,"confianza":0-100,"institucion":"...","titulo":"...","motivo":"...","pertinencia":"alta|media|baja","asignaturas":["General"],"fragmentos":[{"pagina":1,"paginaFin":1,"asignatura":"General","extracto":"máx. 300 caracteres"}]}
 
 Reglas:
+- Extrae el título del documento (no uses el nombre del archivo si el documento muestra un título claro).
 - esOficial=true si tiene logo, encabezado, timbrado, sello o membrete del MINERD (Ministerio de Educación de la República Dominicana) o de institución autorizada (Consejo Nacional de Educación, INAFOCAM, Direcciones Regionales/Distritales, Educa, Eduplan, etc.), proviene de sus sitios oficiales (ministeriodeeducacion.gob.do, minerd.gob.do, educa.edu.do, eduplan.gob.do) o es normativa, currículo, calendario, guía, registro, evaluación o pruebas nacionales oficial.
 - esOficial=false si es informe, tarea, presentación, planificación personal, apunte, foto o documento de centro/docente sin respaldo oficial; en ese caso evalúa pertinencia (alta/media/baja) y explica el motivo.
 - Etiqueta el contenido por asignatura: ${AREAS.join(', ')}. Indica hasta 8 fragmentos representativos (página, asignatura y extracto) y las asignaturas detectadas.`
@@ -183,6 +185,8 @@ Reglas:
   const esOficial = data.esOficial === true || data.esOficial === 'true'
   const confianza = Math.max(0, Math.min(100, Math.round(Number(data.confianza) || 0)))
   const institucion = typeof data.institucion === 'string' ? data.institucion.trim() : ''
+  const tituloRaw = typeof data.titulo === 'string' ? data.titulo.trim() : ''
+  const titulo = (tituloRaw || file.name.replace(/\.[^.]+$/, '')).slice(0, 200)
   const motivo = typeof data.motivo === 'string' ? data.motivo.trim() : ''
   const pertRaw = typeof data.pertinencia === 'string' ? normalize(data.pertinencia) : ''
   const pertinencia: MinerdAnalysisResult['pertinencia'] = pertRaw.includes('alta') ? 'alta' : pertRaw.includes('media') ? 'media' : pertRaw.includes('baja') ? 'baja' : ''
@@ -217,5 +221,5 @@ Reglas:
     fragmentos.push({ p: 1, p2: 1, a: asignaturas, t: (limpio || `Documento: ${file.name}`).slice(0, 400) })
   }
 
-  return { esOficial, confianza, institucion, motivo, pertinencia, asignaturas, fragmentos }
+  return { esOficial, confianza, institucion, titulo, motivo, pertinencia, asignaturas, fragmentos }
 }
