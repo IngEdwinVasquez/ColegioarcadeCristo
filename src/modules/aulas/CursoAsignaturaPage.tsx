@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Card, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Textarea, useToastController, makeStyles } from '@fluentui/react-components'
 import { AddRegular, DeleteRegular, ImageRegular, ArrowUploadRegular, SaveRegular, BookOpenRegular, SparkleRegular, ArrowDownloadRegular, ArrowRightRegular, EditRegular, ChevronDownRegular, ChevronRightRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
@@ -15,7 +15,7 @@ import { aiChat, parseAiJson } from '../../services/ai'
 import { createClassModule } from '../../services/teamsEdu'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
-import { cursoNombre, asignaturaDe } from '../../utils/academic'
+import { cursoNombre, asignaturaDe, nivelShort } from '../../utils/academic'
 import type { CoursePage, CursoActividad, CursoEntrega, CursoLabel, CursoRecurso, CursoRecursoTipo, CursoUnidad, Enrollment, GradeRegister, GradeSection, PlanificacionDinamica, SubjectPlan } from '../../types'
 import { ModalCrearIA } from '../planificador/ModalCrearIA'
 import { planificadorService } from '../planificador/planificadorService'
@@ -77,6 +77,7 @@ export function CursoAsignaturaPage() {
   const styles = useStyles()
   const toaster = useToastController()
   const params = useParams()
+  const navigate = useNavigate()
   const { user, gradeById, subjectById, students, students: allStudents, grades } = useApp()
   const pagesCol = useCollection<CoursePage>(dataService.getCoursePages, dataService.saveCoursePage, dataService.deleteCoursePage)
   const enrollmentsCol = useCollection<Enrollment>(dataService.getEnrollments)
@@ -484,6 +485,10 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
 
   const courseRecs = grades.filter((g) => cursoNombre(g) === draft.curso)
   const subjectName = subject?.name ?? (gradeRec ? asignaturaDe(gradeRec) : 'Asignatura')
+  const portalBase = window.location.pathname.split('/').filter(Boolean)[0] ?? 'docentes'
+  const nivelGrade = nivelShort(grade?.level ?? '')
+  const minerdNivel = nivelGrade === 'Primaria' ? 'Primario' : nivelGrade === 'Secundaria' ? 'Secundario' : 'Inicial'
+  const abrirDocumentosMinerd = () => navigate(`/${portalBase}/documentos-minerd?asignatura=${encodeURIComponent(subjectName)}&nivel=${encodeURIComponent(minerdNivel)}`)
   const teamId = gradeById(gradeId)?.teamId
 
   /** Abre el formulario de planificación, precargando la planificación existente si la hay. */
@@ -787,6 +792,7 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
           <>
             {planesClase.length === 0 && <Button appearance="secondary" icon={<SparkleRegular />} onClick={abrirPlanClase}>Crear planificación del curso</Button>}
             <Button appearance="secondary" icon={<SparkleRegular />} onClick={() => setPlanIaOpen(true)}>Planificador IA</Button>
+            <Button appearance="secondary" icon={<BookOpenRegular />} onClick={abrirDocumentosMinerd}>Documentos MINERD</Button>
             <Button appearance="secondary" icon={creandoModulo ? <Spinner size="tiny" /> : <AddRegular />} disabled={creandoModulo} onClick={() => void crearModuloAsignatura()}>{creandoModulo ? 'Creando…' : 'Crear módulo en Teams'}</Button>
             <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <SaveRegular />} disabled={busy} onClick={() => void guardar()}>Guardar</Button>
           </>
