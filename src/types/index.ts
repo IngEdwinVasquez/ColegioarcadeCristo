@@ -72,6 +72,7 @@ export interface Subject {
   shortName: string
   color?: string
   icon?: string
+  nivel?: string
 }
 
 export interface Teacher {
