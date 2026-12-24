@@ -1363,3 +1363,26 @@ export interface DocenteDocumento {
   updatedAt: string
 }
 
+/** Documento oficial MINERD o aportado por docentes para la planificación. */
+export interface MinerdDoc {
+  id: string
+  /** Nivel: Comunes | Inicial | Primario | Secundario */
+  nivel: string
+  /** Clave de la categoría según la estructura de carpetas. */
+  categoria: string
+  /** Asignatura (o "General" si aplica a todas). */
+  asignatura: string
+  title: string
+  fileName: string
+  ref?: string
+  webUrl: string
+  size?: number
+  mimeType?: string
+  source: 'oficial' | 'docente'
+  uploadedBy?: string
+  /** Marca un documento oficial como oculto/eliminado para la plataforma. */
+  hidden?: boolean
+  createdAt: string
+  updatedAt: string
+}
+

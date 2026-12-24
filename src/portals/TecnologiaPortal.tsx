@@ -14,6 +14,7 @@ import { AulasViewManagement } from '../modules/aulas/aulas'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { CursoAsignaturaPage } from '../modules/aulas/CursoAsignaturaPage'
 import { DocumentosDocentesPage } from '../modules/academico/DocumentosDocentesPage'
+import { DocumentosMinerdPage } from '../modules/academico/DocumentosMinerdPage'
 import { RegistroGradoPage } from '../modules/registro/RegistroGradoPage'
 import { CargaHorariaPage } from '../modules/administrativo/CargaHorariaPage'
 import { AcompanamientosPage } from '../modules/coordinacion/AcompanamientosPage'
@@ -34,6 +35,7 @@ const NAV: NavItem[] = [
   { to: '/tecnologia/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/tecnologia/carga-horaria', label: 'Carga horaria', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/tecnologia/documentos', label: 'Documentos Docentes', icon: <DocumentPdfRegular />, group: 'Académico', highlight: true },
+  { to: '/tecnologia/documentos-minerd', label: 'Documentos MINERD', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/tecnologia/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/tecnologia/personas', label: 'Personal', icon: <PeopleTeamRegular />, group: 'Personas' },
   { to: '/tecnologia/siger', label: 'SIGERD', icon: <BookOpenRegular />, group: 'Personas' },
@@ -61,6 +63,7 @@ export function TecnologiaPortal() {
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'todos' }} />} />
         <Route path="carga-horaria" element={<CargaHorariaPage />} />
         <Route path="documentos" element={<DocumentosDocentesPage />} />
+        <Route path="documentos-minerd" element={<DocumentosMinerdPage />} />
         <Route path="promocion" element={<PromocionPage />} />
         <Route path="personas" element={<PersonasPage />} />
         <Route path="siger" element={<SigerdPage />} />

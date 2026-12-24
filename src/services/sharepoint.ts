@@ -59,6 +59,7 @@ export const SPO_LISTS = {
   ticAuditoria: 'ARC_TicAuditoria',
   ticAuditoriaConfig: 'ARC_TicAuditoriaConfig',
   docenteDocs: 'ARC_DocenteDocs',
+  minerdDocs: 'ARC_MinerdDocs',
 } as const
 
 export type SpoListName = (typeof SPO_LISTS)[keyof typeof SPO_LISTS]
@@ -129,7 +130,7 @@ interface GraphColumn {
   name: string
 }
 
-const PROVISION_KEY = 'arca_spo_provisioned_v20'
+const PROVISION_KEY = 'arca_spo_provisioned_v21'
 
 /** Nombre de lista → id de SharePoint (se rellena al aprovisionar o a demanda). */
 const listIds = new Map<string, string>()
