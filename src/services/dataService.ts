@@ -26,6 +26,7 @@ import type {
   TicAuditoriaConfig,
   TicAuditoriaDoc,
   DocenteDocumento,
+  MinerdDoc,
   Grade,
   GradeSection,
   GradeRegister,
@@ -129,6 +130,7 @@ export const collections = {
     ticAuditoria: collection<TicAuditoriaDoc>(SPO_LISTS.ticAuditoria),
     ticAuditoriaConfig: collection<TicAuditoriaConfig>(SPO_LISTS.ticAuditoriaConfig),
     docenteDocs: collection<DocenteDocumento>(SPO_LISTS.docenteDocs),
+    minerdDocs: collection<MinerdDoc>(SPO_LISTS.minerdDocs),
 }
 
 export const dataService = {
@@ -325,6 +327,10 @@ export const dataService = {
   getDocenteDocs: collections.docenteDocs.getAll,
   saveDocenteDoc: collections.docenteDocs.save,
   deleteDocenteDoc: collections.docenteDocs.remove,
+  // Documentos oficiales MINERD / planificación
+  getMinerdDocs: collections.minerdDocs.getAll,
+  saveMinerdDoc: collections.minerdDocs.save,
+  deleteMinerdDoc: collections.minerdDocs.remove,
 }
 
 export type DataService = typeof dataService
