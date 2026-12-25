@@ -75,7 +75,7 @@ function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: stri
     }
   }
   const y = d.year || d.years?.[0] || 'Sin fecha'
-  return { key: `Y:${y}`, label: `Año escolar ${y}`, orden: 900000 }
+  return { key: `Y:${y}`, label: `Sin fecha (${y})`, orden: 900000 }
 }
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
@@ -321,12 +321,12 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   }, [filtrados])
 
   const monthlyData = useMemo(() => {
-    type MonthRow = { name: string; orden: number; Planificación: number; Ejecución: number; Instrumentos: number; Resultados: number }
+    type MonthRow = { name: string; orden: number; docentes: number; analisis: number }
     const map = new Map<string, MonthRow>()
     const ensure = (key: string, name: string, orden: number): MonthRow => {
       let row = map.get(key)
       if (!row) {
-        row = { name, orden, Planificación: 0, Ejecución: 0, Instrumentos: 0, Resultados: 0 }
+        row = { name, orden, docentes: 0, analisis: 0 }
         map.set(key, row)
       }
       return row
@@ -334,10 +334,14 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     for (const d of filtrados) {
       const mes = mesDeDocumento(d)
       const row = ensure(mes.key, mes.label, mes.orden)
-      for (const dim of DIMENSIONES) if (d.dimensiones.includes(dim)) row[dim] += 1
+      if (d.origen === 'analisis') row.analisis += 1
+      else row.docentes += 1
     }
     return [...map.values()].sort((a, b) => a.orden - b.orden)
   }, [filtrados])
+
+  const docsConFecha = filtrados.filter((d) => !mesDeDocumento(d).key.startsWith('Y:')).length
+  const docsSinFecha = filtrados.length - docsConFecha
 
   const coverageData = useMemo(() => {
     type CoverageRow = { name: string; total: number; Planificación: number; Ejecución: number; Instrumentos: number; Resultados: number }
@@ -599,16 +603,24 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ ...chartBox, marginBottom: '14px' }}>
         <Text weight="semibold" size={400} block>Evolución por mes</Text>
-        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos de Documentos Docentes según mes de actualización y dimensión</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+          Cantidad de documentos de Documentos Docentes por mes de subida o actualización. Cada documento se cuenta una vez; los documentos del análisis integrado sin fecha individual se agrupan como «Sin fecha (año escolar)».
+        </Text>
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '8px' }}>
+          <Text size={200}>Documentos con fecha: <strong>{docsConFecha}</strong></Text>
+          <Text size={200}>Sin fecha exacta: <strong>{docsSinFecha}</strong></Text>
+          <Text size={200}>Total: <strong>{filtrados.length}</strong></Text>
+        </div>
         {monthlyData.length ? (
           <ResponsiveContainer width="100%" height={320}>
-            <BarChart data={monthlyData} margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+            <BarChart data={monthlyData} margin={{ top: 18, right: 24, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-              <RTooltip />
+              <RTooltip cursor={{ fill: 'rgba(0,130,173,0.06)' }} formatter={(value, name) => [`${value} documento(s)`, String(name)]} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              {DIMENSIONES.map((dim) => <Bar key={dim} dataKey={dim} stackId="mes" fill={DIM_COLORS[dim]} />)}
+              <Bar dataKey="docentes" name="Subidos por docentes" stackId="mes" fill="#0095C8" maxBarSize={140} />
+              <Bar dataKey="analisis" name="Análisis integrado (sin fecha exacta)" stackId="mes" fill="#0A1F2B" maxBarSize={140} />
             </BarChart>
           </ResponsiveContainer>
         ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
