@@ -3,6 +3,7 @@ import { Select, Spinner, Text } from '@fluentui/react-components'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   Tooltip as RTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, Legend,
+  PieChart, Pie, Cell,
 } from 'recharts'
 import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
@@ -59,8 +60,26 @@ const DIM_COLORS: Record<string, string> = {
   Resultados: '#1E8E3E',
 }
 const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+const PIE_COLORS = ['#0A1F2B', '#0095C8', '#6A4C93', '#1E8E3E', '#D97706', '#B42318', '#0E7C86', '#7C3AED', '#64748B', '#0891B2']
+
+function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: string; years?: string[] }): { key: string; label: string; orden: number } {
+  const iso = d.updatedAt || d.createdAt
+  if (iso) {
+    const dt = new Date(iso)
+    if (!Number.isNaN(dt.getTime())) {
+      return {
+        key: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`,
+        label: `${MONTHS_ES[dt.getMonth()]} ${dt.getFullYear()}`,
+        orden: dt.getFullYear() * 12 + dt.getMonth(),
+      }
+    }
+  }
+  const y = d.year || d.years?.[0] || 'Sin fecha'
+  return { key: `Y:${y}`, label: `Año escolar ${y}`, orden: 900000 }
+}
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
+const tableCell = { padding: '8px 10px', borderBottom: '1px solid var(--borde)' } as const
 
 export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: string } = {}) {
   const { grades } = useApp()
@@ -76,6 +95,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const [fCategoria, setFCategoria] = useState('')
   const [fDocente, setFDocente] = useState('')
   const [fDimension, setFDimension] = useState('')
+  const [fMonth, setFMonth] = useState('')
+  const [detalleDocente, setDetalleDocente] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -108,6 +129,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       setFSubject('')
       setFCategoria('')
       setFDimension('')
+      setFMonth('')
+      setDetalleDocente('')
     }
   }, [embeddedLevel])
 
@@ -183,6 +206,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     const subjects = new Set<string>()
     const cats = new Set<string>()
     const teachers = new Set<string>()
+    const months = new Map<string, string>()
     for (const d of baseNivel) if (d.docente && d.docente !== 'General') teachers.add(d.docente)
     for (const d of base) {
       if (d.nivel) levels.add(d.nivel)
@@ -190,6 +214,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       if (d.course) courses.add(d.course)
       for (const s of d.asignaturas) if (s) subjects.add(s)
       for (const c of d.categorias) if (c) cats.add(c)
+      const mes = mesDeDocumento(d)
+      months.set(mes.key, mes.label)
       if (d.origen === 'analisis' && d.grados.length) {
         for (const [c, n] of courseGrade) if (d.grados.includes(n)) courses.add(c)
       }
@@ -202,6 +228,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       subjects: [...subjects].sort((a, b) => a.localeCompare(b, 'es')),
       categories: [...cats].sort((a, b) => a.localeCompare(b, 'es')),
       teachers: [...teachers].sort((a, b) => a.localeCompare(b, 'es')),
+      months: [...months.entries()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'es')),
     }
   }, [docs, courseGrade, fDocente, fNivel, anioVigente])
 
@@ -211,6 +238,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     return docs.filter((d) => {
       if (fNivel && d.nivel !== fNivel) return false
       if (fYear && fYear !== anioVigente && !d.years.includes(fYear) && d.year !== fYear) return false
+      if (fMonth && mesDeDocumento(d).key !== fMonth) return false
       if (fCourse) {
         const byCourse = d.course === fCourse
         const byGrade = d.origen === 'analisis' && selectedGrade != null && d.grados.includes(selectedGrade)
@@ -222,7 +250,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       if (fDimension && !d.dimensiones.includes(fDimension)) return false
       return true
     })
-  }, [docs, fNivel, fYear, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade, anioVigente])
+  }, [docs, fNivel, fYear, fMonth, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade, anioVigente])
 
   const radarData = useMemo(() => {
     return DIMENSIONES.map((dim) => {
@@ -304,19 +332,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       return row
     }
     for (const d of filtrados) {
-      const iso = d.updatedAt || d.createdAt
-      let row: MonthRow | undefined
-      if (iso) {
-        const dt = new Date(iso)
-        if (!Number.isNaN(dt.getTime())) {
-          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
-          row = ensure(key, `${MONTHS_ES[dt.getMonth()]} ${dt.getFullYear()}`, dt.getFullYear() * 12 + dt.getMonth())
-        }
-      }
-      if (!row) {
-        const y = d.year || d.years[0] || 'Sin fecha'
-        row = ensure(`Y:${y}`, `Año escolar ${y}`, 900000)
-      }
+      const mes = mesDeDocumento(d)
+      const row = ensure(mes.key, mes.label, mes.orden)
       for (const dim of DIMENSIONES) if (d.dimensiones.includes(dim)) row[dim] += 1
     }
     return [...map.values()].sort((a, b) => a.orden - b.orden)
@@ -341,6 +358,89 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     }
     return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 10)
   }, [filtrados, fDocente, fCourse, fSubject, fCategoria, fDimension])
+
+  const evidenciasDimension = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const dim of DIMENSIONES) counts[dim] = filtrados.filter((d) => d.dimensiones.includes(dim)).length
+    return counts
+  }, [filtrados])
+
+  const cursosUnicos = new Set(filtrados.map((d) => d.course).filter(Boolean)).size
+  const asignaturasUnicas = new Set(filtrados.flatMap((d) => d.asignaturas).filter((s) => s && s !== 'General')).size
+
+  const docenteRows = useMemo(() => {
+    interface Row {
+      name: string
+      nivel: string
+      puntaje: number | null
+      dims: number[] | null
+      docs: number
+      cursos: string[]
+      asignaturas: string[]
+      categorias: string[]
+    }
+    const map = new Map<string, {
+      levels: Map<string, number>
+      sums: number[]
+      n: number
+      docs: number
+      cursos: Set<string>
+      asignaturas: Set<string>
+      categorias: Set<string>
+    }>()
+    for (const d of filtrados) {
+      if (!d.docente || d.docente === 'General') continue
+      let r = map.get(d.docente)
+      if (!r) {
+        r = { levels: new Map(), sums: [0, 0, 0, 0], n: 0, docs: 0, cursos: new Set(), asignaturas: new Set(), categorias: new Set() }
+        map.set(d.docente, r)
+      }
+      r.docs += 1
+      if (d.nivel) r.levels.set(d.nivel, (r.levels.get(d.nivel) ?? 0) + 1)
+      if (d.course) r.cursos.add(d.course)
+      for (const s of d.asignaturas) if (s && s !== 'General') r.asignaturas.add(s)
+      for (const c of d.categorias) if (c) r.categorias.add(c)
+      if (d.puntajes) {
+        DIMENSIONES.forEach((dim, i) => { r!.sums[i] += Number(d.puntajes?.[dim] ?? 0) })
+        r.n += 1
+      }
+    }
+    return [...map.entries()].map<Row>(([name, r]) => {
+      const dims = r.n ? r.sums.map((v) => Math.round((v / r.n) * 10) / 10) : null
+      const puntaje = dims ? Math.round(dims.reduce((a, b) => a + b, 0)) : null
+      const nivel = [...r.levels.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+      return {
+        name,
+        nivel,
+        puntaje,
+        dims,
+        docs: r.docs,
+        cursos: [...r.cursos].sort((a, b) => a.localeCompare(b, 'es')),
+        asignaturas: [...r.asignaturas].sort((a, b) => a.localeCompare(b, 'es')),
+        categorias: [...r.categorias].sort((a, b) => a.localeCompare(b, 'es')),
+      }
+    }).sort((a, b) => {
+      if (a.puntaje == null && b.puntaje == null) return b.docs - a.docs
+      if (a.puntaje == null) return 1
+      if (b.puntaje == null) return -1
+      return b.puntaje - a.puntaje || b.docs - a.docs
+    })
+  }, [filtrados])
+
+  const detalle = detalleDocente ? docenteRows.find((r) => r.name === detalleDocente) : undefined
+  const docsDelDetalle = detalleDocente ? filtrados.filter((d) => d.docente === detalleDocente) : []
+
+  const kpiCards = [
+    { label: 'Promedio de auditoría', value: `${promedioAuditoria}/100`, sub: `${docentesUnicos} docente(s)` },
+    { label: 'Documentos', value: String(filtrados.length), sub: 'en el filtro' },
+    { label: 'Docentes', value: String(docentesUnicos), sub: 'con documentos' },
+    { label: 'Planificaciones', value: String(evidenciasDimension['Planificación'] ?? 0), sub: 'evidencias' },
+    { label: 'Recursos / Ejecución', value: String(evidenciasDimension['Ejecución'] ?? 0), sub: 'recursos y ejecución' },
+    { label: 'Instrumentos', value: String(evidenciasDimension['Instrumentos'] ?? 0), sub: 'de evaluación' },
+    { label: 'Resultados', value: String(evidenciasDimension['Resultados'] ?? 0), sub: 'evidencias' },
+    { label: 'Cursos / asignaturas', value: `${cursosUnicos} / ${asignaturasUnicas}`, sub: 'atendidos' },
+    { label: 'Categorías etiquetadas', value: String(categoriasUnicas), sub: 'categorías' },
+  ]
 
   if (docsCol.loading || cargandoAnalisis) return <Spinner label="Cargando información de Documentos Docentes…" />
 
@@ -367,6 +467,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             setFSubject('')
             setFCategoria('')
             setFDimension('')
+            setFMonth('')
           }}
           style={{ minWidth: '220px' }}
         >
@@ -382,6 +483,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             setFSubject('')
             setFCategoria('')
             setFDimension('')
+            setFMonth('')
+            setDetalleDocente('')
           }}
           style={{ minWidth: '160px' }}
         >
@@ -391,6 +494,10 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '190px' }}>
           <option value="">Todos los años</option>
           {opciones.years.map((x) => <option key={x} value={x}>{x}{x === anioVigente ? ' (Vigente)' : ''}</option>)}
+        </Select>
+        <Select value={fMonth} onChange={(_, d) => setFMonth(d.value)} style={{ minWidth: '190px' }}>
+          <option value="">Todos los meses</option>
+          {opciones.months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
         </Select>
         <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
           <option value="">Todos los cursos</option>
@@ -410,11 +517,14 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </Select>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
-        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Documentos</Text><Text weight="semibold" size={600} block>{filtrados.length}</Text></div>
-        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Docentes</Text><Text weight="semibold" size={600} block>{docentesUnicos}</Text></div>
-        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Categorías etiquetadas</Text><Text weight="semibold" size={600} block>{categoriasUnicas}</Text></div>
-        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Promedio de auditoría</Text><Text weight="semibold" size={600} block>{promedioAuditoria}/100</Text></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+        {kpiCards.map((k) => (
+          <div key={k.label} style={chartBox}>
+            <Text size={200} style={{ color: 'var(--texto-suave)' }} block>{k.label}</Text>
+            <Text weight="semibold" size={600} block>{k.value}</Text>
+            <Text size={100} style={{ color: 'var(--texto-suave)' }} block>{k.sub}</Text>
+          </div>
+        ))}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
@@ -535,6 +645,91 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           </ResponsiveContainer>
         </div>
       </div>
+
+      <div style={{ ...chartBox, marginBottom: '14px' }}>
+        <Text weight="semibold" size={400} block>Distribución por tipo</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos por categoría / tipo de evidencia</Text>
+        {porCategoria.length ? (
+          <ResponsiveContainer width="100%" height={340}>
+            <PieChart>
+              <Pie data={porCategoria} dataKey="value" nameKey="name" outerRadius={110} label>
+                {porCategoria.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+              </Pie>
+              <RTooltip />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+            </PieChart>
+          </ResponsiveContainer>
+        ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
+      </div>
+
+      <div style={{ ...chartBox, marginBottom: '14px', overflowX: 'auto' }}>
+        <Text weight="semibold" size={400} block>Detalle por docente</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '10px' }}>Haz clic en un docente para ver su detalle.</Text>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '900px' }}>
+          <thead>
+            <tr style={{ background: '#0A1F2B', color: '#fff', textAlign: 'left' }}>
+              {['#', 'Docente', 'Puntaje', 'Nivel', 'D1', 'D2', 'D3', 'D4', 'Documentos', 'Cursos', 'Asignaturas'].map((h) => (
+                <th key={h} style={{ padding: '8px 10px', fontWeight: 600 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {docenteRows.map((r, i) => (
+              <tr
+                key={r.name}
+                onClick={() => setDetalleDocente(r.name)}
+                style={{ cursor: 'pointer', background: detalleDocente === r.name ? '#EAF3FB' : undefined }}
+              >
+                <td style={tableCell}>{i + 1}</td>
+                <td style={tableCell}><strong>{r.name}</strong></td>
+                <td style={tableCell}>{r.puntaje != null ? `${r.puntaje}/100` : '—'}</td>
+                <td style={tableCell}>{r.nivel || '—'}</td>
+                <td style={tableCell}>{r.dims ? r.dims[0] : '—'}</td>
+                <td style={tableCell}>{r.dims ? r.dims[1] : '—'}</td>
+                <td style={tableCell}>{r.dims ? r.dims[2] : '—'}</td>
+                <td style={tableCell}>{r.dims ? r.dims[3] : '—'}</td>
+                <td style={tableCell}>{r.docs}</td>
+                <td style={tableCell}>{r.cursos.length}</td>
+                <td style={tableCell}>{r.asignaturas.length}</td>
+              </tr>
+            ))}
+            {docenteRows.length === 0 && (
+              <tr><td colSpan={11} style={{ ...tableCell, textAlign: 'center' }}>Sin docentes para los filtros seleccionados.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {detalle && (
+        <div style={{ ...chartBox, marginBottom: '14px' }}>
+          <Text weight="semibold" size={500} block>Detalle de {detalle.name}</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
+            {detalle.nivel || 'Sin nivel'} · {detalle.docs} documento(s) · {detalle.puntaje != null ? `Puntaje ${detalle.puntaje}/100` : 'Sin puntaje de auditoría'}
+          </Text>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginTop: '10px' }}>
+            {DIMENSIONES.map((dim, i) => (
+              <div key={dim} style={{ border: '1px solid var(--borde)', borderRadius: '10px', padding: '10px' }}>
+                <Text size={200} style={{ color: 'var(--texto-suave)' }} block>{dim}</Text>
+                <Text weight="semibold" block>{detalle.dims ? `${detalle.dims[i]}/25` : '—'}</Text>
+              </div>
+            ))}
+          </div>
+          <Text size={200} block style={{ marginTop: '10px' }}><strong>Cursos:</strong> {detalle.cursos.join(', ') || '—'}</Text>
+          <Text size={200} block><strong>Asignaturas:</strong> {detalle.asignaturas.join(', ') || '—'}</Text>
+          <Text size={200} block><strong>Categorías:</strong> {detalle.categorias.join(', ') || '—'}</Text>
+          <div style={{ marginTop: '10px' }}>
+            <Text size={200} weight="semibold" block>Documentos ({docsDelDetalle.length})</Text>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '8px', marginTop: '6px' }}>
+              {docsDelDetalle.slice(0, 30).map((d) => (
+                <div key={d.id} style={{ border: '1px solid var(--borde)', borderRadius: '8px', padding: '8px 10px' }}>
+                  <Text size={200} weight="semibold" block>{d.fileName}</Text>
+                  <Text size={100} block style={{ color: 'var(--texto-suave)' }}>{d.categoria} · {d.subject} · {d.year}</Text>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
