@@ -9,7 +9,7 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile, docenteFolder } from '../../services/docenteDocs'
 import { graphErrorMessage } from '../../services/graph'
-import { cursoNombre, nivelShort } from '../../utils/academic'
+import { cursoNombre, gradoDe, nivelShort } from '../../utils/academic'
 import { useCoordinationLevel } from '../coordinacion/useCoordinationLevel'
 import { genId } from '../../utils/helpers'
 import type { DocenteDocumento } from '../../types'
@@ -36,6 +36,9 @@ interface AnalisisDoc {
   categoria: string
   nivel: string
   asignaturas: string[]
+  anios?: string[]
+  grados?: number[]
+  gradosTexto?: string
   pdf?: string
   docx?: string
   fragmentos?: Array<{ p: number; a: string[]; t: string }>
@@ -106,8 +109,9 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
       if (m) set.add(`${m[1]}-${m[2]}`)
     }
     if (!set.size) ['2024-2025', '2025-2026', '2026-2027', '2027-2028', '2028-2029', '2029-2030'].forEach((y) => set.add(y))
+    for (const d of analisisDocs) for (const y of d.anios ?? []) { if (y) set.add(y) }
     return [...set].sort()
-  }, [periods])
+  }, [periods, analisisDocs])
 
   const courses = useMemo(() => {
     const set = new Set<string>()
@@ -143,9 +147,11 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         id: a.id,
         ownerId: best?.id ?? `analisis-${a.id}`,
         ownerName: best?.fullName ?? a.docente,
-        year: '2026-2027',
+        year: a.anios?.[1] ?? a.anios?.[0] ?? '2026-2027',
+        years: a.anios && a.anios.length ? a.anios : ['2026-2027'],
         nivel: a.nivel || 'Secundaria',
-        course: '',
+        course: a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : '',
+        grados: a.grados ?? [],
         subject: principal,
         categoria: a.categoria,
         asignaturas: subs.length ? subs : ['General'],
@@ -163,6 +169,17 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const courseLevel = useMemo(() => {
     const m = new Map<string, string>()
     for (const g of grades) { const c = cursoNombre(g).trim(); if (c && !m.has(c)) m.set(c, nivelShort(g.level)) }
+    return m
+  }, [grades])
+
+  const courseGrade = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const g of grades) {
+      const c = cursoNombre(g).trim()
+      if (!c || m.has(c)) continue
+      const n = Number((gradoDe(g).match(/\d+/) ?? [])[0])
+      if (n >= 1 && n <= 6) m.set(c, n)
+    }
     return m
   }, [grades])
 
@@ -213,16 +230,17 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const filtrados = useMemo(() => {
     const query = q.trim().toLowerCase()
     const normSubj = (s: string) => s.trim().toLowerCase()
+    const selectedGrade = fCourse ? courseGrade.get(fCourse) : undefined
     return visibles
-      .filter((d) => !fYear || d.year === fYear || d.origen === 'analisis')
-      .filter((d) => !fCourse || d.course === fCourse || d.origen === 'analisis')
+      .filter((d) => !fYear || d.year === fYear || (d.years ?? []).includes(fYear))
+      .filter((d) => !fCourse || d.course === fCourse || (d.origen === 'analisis' && selectedGrade != null && (d.grados ?? []).includes(selectedGrade)))
       .filter((d) => !fSubject || normSubj(d.subject) === normSubj(fSubject) || (d.asignaturas ?? []).some((s) => normSubj(s) === normSubj(fSubject)))
       .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria)
       .filter((d) => !fOwner || d.ownerId === fOwner)
       .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject} ${d.categoria ?? ''}`.toLowerCase().includes(query))
       .slice()
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
-  }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q])
+  }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q, courseGrade])
 
   const canEdit = (d: DocenteDocumento) => d.origen !== 'analisis' && (isManager || d.ownerId === myId)
 
@@ -402,7 +420,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                       ? <Button size="small" appearance="subtle" icon={<OpenRegular />} as="a" href={d.webUrl} target="_blank" rel="noopener noreferrer">{d.fileName}</Button>
                       : d.fileName}
                   </TableCell>
-                  <TableCell>{d.year}</TableCell>
+                  <TableCell>{d.years && d.years.length > 1 ? d.years.join(' / ') : d.year}</TableCell>
                   <TableCell>{d.course || '—'}</TableCell>
                   <TableCell>{d.origen === 'analisis' && (d.asignaturas?.length ?? 0) > 0 ? d.asignaturas!.join(', ') : d.subject}</TableCell>
                   <TableCell>{d.categoria ?? 'General'}</TableCell>

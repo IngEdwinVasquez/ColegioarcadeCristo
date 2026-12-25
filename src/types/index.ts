@@ -1369,10 +1369,14 @@ export interface DocenteDocumento {
   ownerName: string
   /** Año educativo, p. ej. "2026-2027". */
   year: string
+  /** Años educativos etiquetados en los fragmentos (documentos de análisis). */
+  years?: string[]
   /** Nivel educativo: Inicial | Primaria | Secundaria. */
   nivel?: string
   /** Curso, p. ej. "1ro.A · Secundaria". */
   course: string
+  /** Grados etiquetados en los fragmentos (1-6 en Secundaria). */
+  grados?: number[]
   /** Asignatura del documento. */
   subject: string
   /** Categoría del documento (para el filtro de categoría). */
