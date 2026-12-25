@@ -19,7 +19,7 @@ const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
 
 const ANIO_TODOS = '2026-2027'
 
-const CATEGORIAS = [
+const CATEGORIAS = [...new Set([
   'General',
   'Planificación',
   'Evaluación',
@@ -28,7 +28,23 @@ const CATEGORIAS = [
   'Informe de análisis docente',
   'Auditoría de integración tecnológica',
   'Ficha de auditoría TIC docente',
-]
+  'Normativa y evaluación',
+  'Calendario y temporalización',
+  'Ejes transversales y diversidad',
+  'Otros documentos oficiales',
+  'Base curricular y mallas',
+  'Tiempo y jornada diaria',
+  'Guías de planificación didáctica',
+  'Recursos y rincones',
+  'Evaluación y registro',
+  'Carga horaria',
+  'Guías de planificación y articulación',
+  'Recursos y Libro Abierto',
+  'Base curricular y salidas optativas',
+  'Matriz de carga horaria',
+  'Recursos TIC y Libro Abierto',
+  'Pruebas nacionales y diagnósticas',
+])]
 
 interface AnalisisDoc {
   id: string
@@ -36,6 +52,7 @@ interface AnalisisDoc {
   docente: string
   seccion: string
   categoria: string
+  categorias?: string[]
   nivel: string
   asignaturas: string[]
   anios?: string[]
@@ -156,6 +173,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         grados: a.grados ?? [],
         subject: principal,
         categoria: a.categoria,
+        categorias: a.categorias ?? [],
         asignaturas: subs.length ? subs : ['General'],
         origen: 'analisis' as const,
         fileName: `${a.nombre}.pdf`,
@@ -237,9 +255,9 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
       .filter((d) => !fYear || fYear === ANIO_TODOS || d.year === fYear || (d.years ?? []).includes(fYear))
       .filter((d) => !fCourse || d.course === fCourse || (d.origen === 'analisis' && selectedGrade != null && (d.grados ?? []).includes(selectedGrade)))
       .filter((d) => !fSubject || normSubj(d.subject) === normSubj(fSubject) || (d.asignaturas ?? []).some((s) => normSubj(s) === normSubj(fSubject)))
-      .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria)
+      .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria || (d.categorias ?? []).includes(fCategoria))
       .filter((d) => !fOwner || d.ownerId === fOwner)
-      .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject} ${d.categoria ?? ''}`.toLowerCase().includes(query))
+      .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject} ${d.categoria ?? ''} ${(d.categorias ?? []).join(' ')}`.toLowerCase().includes(query))
       .slice()
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
   }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q, courseGrade])
@@ -425,7 +443,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                   <TableCell>{d.years && d.years.length > 1 ? d.years.join(' / ') : d.year}</TableCell>
                   <TableCell>{d.course || '—'}</TableCell>
                   <TableCell>{d.origen === 'analisis' && (d.asignaturas?.length ?? 0) > 0 ? d.asignaturas!.join(', ') : d.subject}</TableCell>
-                  <TableCell>{d.categoria ?? 'General'}</TableCell>
+                  <TableCell>{[[d.categoria ?? 'General'], ...(d.categorias ?? [])].filter((v, i, a) => a.indexOf(v) === i).join(', ')}</TableCell>
                   <TableCell>{d.ownerName}</TableCell>
                   <TableCell>{(d.updatedAt || '').slice(0, 10)}</TableCell>
                   <TableCell>
