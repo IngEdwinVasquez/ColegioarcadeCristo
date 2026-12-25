@@ -86,6 +86,19 @@ const MOMENTO_COLORS: Record<string, string> = {
   'Planificación y Ejecución': '#6A4C93',
   'No especificado': '#94A3B8',
 }
+const LEYENDA_SIGLAS = [
+  { sigla: 'TIC', significado: 'Tecnologías de la Información y la Comunicación.' },
+  { sigla: 'IA', significado: 'Inteligencia Artificial.' },
+  { sigla: 'D1', significado: 'Dimensión 1: Planificación con integración tecnológica (sobre 25).' },
+  { sigla: 'D2', significado: 'Dimensión 2: Ejecución con recursos tecnológicos (sobre 25).' },
+  { sigla: 'D3', significado: 'Dimensión 3: Instrumentos y evaluación (sobre 25).' },
+  { sigla: 'D4', significado: 'Dimensión 4: Resultados de aprendizaje y seguimiento (sobre 25).' },
+  { sigla: '/100', significado: 'Puntaje total de auditoría sobre 100.' },
+  { sigla: '/25', significado: 'Puntaje por dimensión sobre 25.' },
+  { sigla: 'MINERD', significado: 'Ministerio de Educación de la República Dominicana.' },
+  { sigla: 'PDF', significado: 'Documento en formato portátil.' },
+  { sigla: 'Fuente / fragmento', significado: 'Texto citado del documento con su ubicación (página o archivo) y fecha de creación o modificación.' },
+]
 
 function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: string; years?: string[] }): { key: string; label: string; orden: number } {
   const iso = d.updatedAt || d.createdAt
@@ -578,15 +591,69 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   }, [filtrados])
 
   const kpiCards = [
-    { label: 'Promedio de auditoría', value: `${promedioAuditoria}/100`, sub: `${docentesUnicos} docente(s)` },
-    { label: 'Documentos', value: String(filtrados.length), sub: 'en el filtro' },
-    { label: 'Docentes', value: String(docentesUnicos), sub: 'con documentos' },
-    { label: 'Planificaciones', value: String(evidenciasDimension['Planificación'] ?? 0), sub: 'evidencias' },
-    { label: 'Recursos / Ejecución', value: String(evidenciasDimension['Ejecución'] ?? 0), sub: 'recursos y ejecución' },
-    { label: 'Instrumentos', value: String(evidenciasDimension['Instrumentos'] ?? 0), sub: 'de evaluación' },
-    { label: 'Resultados', value: String(evidenciasDimension['Resultados'] ?? 0), sub: 'evidencias' },
-    { label: 'Cursos / asignaturas', value: `${cursosUnicos} / ${asignaturasUnicas}`, sub: 'atendidos' },
-    { label: 'Categorías etiquetadas', value: String(categoriasUnicas), sub: 'categorías' },
+    {
+      label: 'Promedio de auditoría',
+      value: `${promedioAuditoria}/100`,
+      sub: `${docentesUnicos} docente(s)`,
+      descripcion: 'Promedio del puntaje total de auditoría (0 a 100) de los documentos con puntaje en el filtro actual.',
+      docs: filtrados.filter((d) => d.puntajes),
+    },
+    {
+      label: 'Documentos',
+      value: String(filtrados.length),
+      sub: 'en el filtro',
+      descripcion: 'Cantidad total de documentos existentes en Documentos Docentes que cumplen los filtros seleccionados.',
+      docs: filtrados,
+    },
+    {
+      label: 'Docentes',
+      value: String(docentesUnicos),
+      sub: 'con documentos',
+      descripcion: 'Cantidad de docentes distintos que tienen al menos un documento en el filtro actual.',
+      docs: filtrados.filter((d) => d.docente && d.docente !== 'General'),
+    },
+    {
+      label: 'Planificaciones',
+      value: String(evidenciasDimension['Planificación'] ?? 0),
+      sub: 'evidencias',
+      descripcion: 'Documentos etiquetados con la dimensión Planificación (planificación con integración tecnológica).',
+      docs: filtrados.filter((d) => d.dimensiones.includes('Planificación')),
+    },
+    {
+      label: 'Recursos / Ejecución',
+      value: String(evidenciasDimension['Ejecución'] ?? 0),
+      sub: 'recursos y ejecución',
+      descripcion: 'Documentos etiquetados con la dimensión Ejecución (recursos y práctica en la ejecución de clases).',
+      docs: filtrados.filter((d) => d.dimensiones.includes('Ejecución')),
+    },
+    {
+      label: 'Instrumentos',
+      value: String(evidenciasDimension['Instrumentos'] ?? 0),
+      sub: 'de evaluación',
+      descripcion: 'Documentos etiquetados con la dimensión Instrumentos (instrumentos y evaluación de los aprendizajes).',
+      docs: filtrados.filter((d) => d.dimensiones.includes('Instrumentos')),
+    },
+    {
+      label: 'Resultados',
+      value: String(evidenciasDimension['Resultados'] ?? 0),
+      sub: 'evidencias',
+      descripcion: 'Documentos etiquetados con la dimensión Resultados (evidencias y seguimiento de resultados).',
+      docs: filtrados.filter((d) => d.dimensiones.includes('Resultados')),
+    },
+    {
+      label: 'Cursos / asignaturas',
+      value: `${cursosUnicos} / ${asignaturasUnicas}`,
+      sub: 'atendidos',
+      descripcion: 'Cantidad de cursos y asignaturas distintos con documentos en el filtro actual.',
+      docs: filtrados,
+    },
+    {
+      label: 'Categorías etiquetadas',
+      value: String(categoriasUnicas),
+      sub: 'categorías',
+      descripcion: 'Cantidad de categorías distintas asignadas a los documentos del filtro actual.',
+      docs: filtrados,
+    },
   ]
   const botonFuentes = (titulo: string, docsFuente: DocView[], descripcion?: string) => (
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '4px' }}>
@@ -726,22 +793,73 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px', marginBottom: '14px' }}>
         {kpiCards.map((k) => (
-          <div key={k.label} style={chartBox}>
+          <div key={k.label} style={{ ...chartBox, display: 'flex', flexDirection: 'column' }}>
             <Text size={200} style={{ color: 'var(--texto-suave)' }} block>{k.label}</Text>
             <Text weight="semibold" size={600} block>{k.value}</Text>
             <Text size={100} style={{ color: 'var(--texto-suave)' }} block>{k.sub}</Text>
+            <Text size={100} block style={{ color: 'var(--texto-suave)', marginTop: '4px' }}>{k.descripcion}</Text>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto', paddingTop: '4px' }}>
+              <Button
+                size="small"
+                appearance="subtle"
+                icon={<SearchRegular />}
+                style={{ fontSize: '11px', minWidth: 0, height: '22px', padding: '0 6px' }}
+                onClick={() => setFuenteModal({ titulo: `Indicador: ${k.label}`, descripcion: `Fuente del indicador. ${k.descripcion}`, docs: k.docs })}
+              >
+                Ver fuentes
+              </Button>
+            </div>
           </div>
         ))}
       </div>
 
+      <div style={{ ...chartBox, marginBottom: '14px' }}>
+        <Text weight="semibold" size={400} block>Leyenda de siglas y abreviaturas</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+          Significado de las siglas, abreviaturas y símbolos usados en los indicadores, gráficos y tablas de este panel.
+        </Text>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '6px 18px' }}>
+          {LEYENDA_SIGLAS.map((item) => (
+            <Text key={item.sigla} size={200} block>
+              <strong>{item.sigla}:</strong> {item.significado}
+            </Text>
+          ))}
+        </div>
+      </div>
+
       <div style={{ ...chartBox, marginBottom: '14px', background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)' }}>
+        {botonFuentes('Resumen de uso de tecnología', filtrados, 'Documentos y fragmentos usados para calcular el resumen de uso de tecnología en la práctica docente.')}
         <Text weight="semibold" size={500} block>Uso de tecnología en la práctica docente</Text>
         <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
-          Etiquetado de los documentos de Documentos Docentes: momento pedagógico, herramientas o sitios y su uso (creado, editado, configurado o usado existente), inteligencia artificial, recursos físicos y virtuales, actividades y evidencias de implementación.
+          Este bloque resume el etiquetado de los documentos de Documentos Docentes: momento pedagógico, herramientas o sitios y su uso (creado, editado, configurado o usado existente), inteligencia artificial, recursos físicos y virtuales, actividades y evidencias de implementación. La leyenda de siglas está arriba.
         </Text>
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-          <Text size={200}>Documentos con herramientas: <strong>{docsConHerramientas}</strong></Text>
-          <Text size={200}>Documentos con IA: <strong>{docsConIA}</strong></Text>
+          <div>
+            <Text size={200} block>Documentos con herramientas: <strong>{docsConHerramientas}</strong></Text>
+            <Text size={100} block style={{ color: 'var(--texto-suave)' }}>Documentos que mencionan al menos una herramienta o sitio.</Text>
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<SearchRegular />}
+              style={{ fontSize: '11px', minWidth: 0, height: '22px', padding: '0 6px' }}
+              onClick={() => setFuenteModal({ titulo: 'Documentos con herramientas', descripcion: 'Documentos y fragmentos etiquetados con al menos una herramienta o sitio.', docs: filtrados.filter((d) => d.tecnologia.herramientas.length > 0) })}
+            >
+              Ver fuentes
+            </Button>
+          </div>
+          <div>
+            <Text size={200} block>Documentos con IA: <strong>{docsConIA}</strong></Text>
+            <Text size={100} block style={{ color: 'var(--texto-suave)' }}>Documentos que mencionan inteligencia artificial, modelos o agentes.</Text>
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<SearchRegular />}
+              style={{ fontSize: '11px', minWidth: 0, height: '22px', padding: '0 6px' }}
+              onClick={() => setFuenteModal({ titulo: 'Documentos con IA', descripcion: 'Documentos y fragmentos etiquetados con uso de inteligencia artificial.', docs: filtrados.filter((d) => d.tecnologia.usaIA) })}
+            >
+              Ver fuentes
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -917,6 +1035,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <div style={chartBox}>
           {botonFuentes('Documentos por docente', filtrados, 'Documentos y fragmentos usados para calcular la cantidad de documentos por docente.')}
           <Text weight="semibold" size={400} block>Documentos por docente</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Cantidad de documentos de Documentos Docentes registrados por cada docente en el filtro actual.</Text>
           <ResponsiveContainer width="100%" height={Math.max(300, porDocente.length * 26)}>
             <BarChart data={porDocente} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
@@ -999,6 +1118,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <div style={chartBox}>
           {botonFuentes('Documentos por categoría', filtrados, 'Documentos y fragmentos usados para calcular la distribución por categoría.')}
           <Text weight="semibold" size={400} block>Documentos por categoría</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Cantidad de documentos por categoría etiquetada en el filtro actual.</Text>
           <ResponsiveContainer width="100%" height={Math.max(260, porCategoria.length * 24)}>
             <BarChart data={porCategoria} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
@@ -1015,6 +1135,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <div style={chartBox}>
           {botonFuentes('Documentos por asignatura', filtrados, 'Documentos y fragmentos usados para calcular la distribución por asignatura.')}
           <Text weight="semibold" size={400} block>Documentos por asignatura</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Cantidad de documentos por asignatura etiquetada en el filtro actual.</Text>
           <ResponsiveContainer width="100%" height={Math.max(260, porAsignatura.length * 24)}>
             <BarChart data={porAsignatura} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
@@ -1047,12 +1168,15 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       </div>
 
       <div style={{ ...chartBox, marginBottom: '14px', overflowX: 'auto' }}>
+        {botonFuentes('Detalle por docente', filtrados.filter((d) => d.docente !== 'General'), 'Documentos y fragmentos usados para calcular el puntaje, dimensiones y conteos de cada docente.')}
         <Text weight="semibold" size={400} block>Detalle por docente</Text>
-        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '10px' }}>Haz clic en un docente para ver su detalle.</Text>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '900px' }}>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '10px' }}>
+          Este cuadro informa el puntaje total por docente (/100), sus dimensiones D1 a D4 (cada una sobre 25), cantidad de documentos, cursos y asignaturas. Haz clic en un docente para ver su detalle; usa el botón «Ver fuentes» de cada fila o de este bloque para consultar los fragmentos que sustentan los datos.
+        </Text>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '1020px' }}>
           <thead>
             <tr style={{ background: '#0A1F2B', color: '#fff', textAlign: 'left' }}>
-              {['#', 'Docente', 'Puntaje', 'Nivel', 'D1', 'D2', 'D3', 'D4', 'Documentos', 'Cursos', 'Asignaturas'].map((h) => (
+              {['#', 'Docente', 'Puntaje /100', 'Nivel', 'D1 /25', 'D2 /25', 'D3 /25', 'D4 /25', 'Documentos', 'Cursos', 'Asignaturas', 'Fuentes'].map((h) => (
                 <th key={h} style={{ padding: '8px 10px', fontWeight: 600 }}>{h}</th>
               ))}
             </tr>
@@ -1075,10 +1199,28 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
                 <td style={tableCell}>{r.docs}</td>
                 <td style={tableCell}>{r.cursos.length}</td>
                 <td style={tableCell}>{r.asignaturas.length}</td>
+                <td style={tableCell}>
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    icon={<SearchRegular />}
+                    style={{ fontSize: '11px', minWidth: 0, height: '22px', padding: '0 6px' }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setFuenteModal({
+                        titulo: `Docente: ${r.name}`,
+                        descripcion: 'Documentos y fragmentos usados para calcular el puntaje, dimensiones y conteos de este docente.',
+                        docs: filtrados.filter((d) => d.docente === r.name),
+                      })
+                    }}
+                  >
+                    Ver fuentes
+                  </Button>
+                </td>
               </tr>
             ))}
             {docenteRows.length === 0 && (
-              <tr><td colSpan={11} style={{ ...tableCell, textAlign: 'center' }}>Sin docentes para los filtros seleccionados.</td></tr>
+              <tr><td colSpan={12} style={{ ...tableCell, textAlign: 'center' }}>Sin docentes para los filtros seleccionados.</td></tr>
             )}
           </tbody>
         </table>
@@ -1086,7 +1228,11 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       {detalle && (
         <div style={{ ...chartBox, marginBottom: '14px' }}>
+          {botonFuentes(`Detalle de ${detalle.name}`, docsDelDetalle, 'Documentos y fragmentos usados para calcular el detalle del docente seleccionado.')}
           <Text weight="semibold" size={500} block>Detalle de {detalle.name}</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
+            Este bloque informa el puntaje total (/100), las dimensiones D1 a D4 (cada una sobre 25), cursos, asignaturas, categorías y documentos del docente seleccionado. Consulta la leyenda de siglas arriba.
+          </Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
             {detalle.nivel || 'Sin nivel'} · {detalle.docs} documento(s) · {detalle.puntaje != null ? `Puntaje ${detalle.puntaje}/100` : 'Sin puntaje de auditoría'}
           </Text>
@@ -1108,6 +1254,15 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
                 <div key={d.id} style={{ border: '1px solid var(--borde)', borderRadius: '8px', padding: '8px 10px' }}>
                   <Text size={200} weight="semibold" block>{d.fileName}</Text>
                   <Text size={100} block style={{ color: 'var(--texto-suave)' }}>{d.categoria} · {d.subject} · {d.year}</Text>
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    icon={<SearchRegular />}
+                    style={{ fontSize: '11px', minWidth: 0, height: '22px', padding: '0 6px', marginTop: '4px' }}
+                    onClick={() => setFuenteModal({ titulo: `Documento: ${d.fileName}`, descripcion: 'Fragmentos etiquetados y datos de ubicación y fecha de este documento.', docs: [d] })}
+                  >
+                    Ver fuentes
+                  </Button>
                 </div>
               ))}
             </div>
