@@ -9,6 +9,8 @@ import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { DATA_CHANGED_EVENT, useCollection } from '../../hooks/useCollection'
 import { DIMENSIONES, dimensionesDeDocumento } from '../../services/docenteDocsTags'
+import { USOS_HERRAMIENTA, etiquetarTecnologia } from '../../services/tecnologiaTags'
+import type { TecnologiaTIC } from '../../services/tecnologiaTags'
 import { ANIOS_ESCOLARES } from '../../services/anioEscolar'
 import { useAnioVigente } from '../../hooks/useAnioVigente'
 import { cursoNombre, gradoDe } from '../../utils/academic'
@@ -28,6 +30,7 @@ interface AnalisisDoc {
   grados?: number[]
   gradosTexto?: string
   pdf?: string
+  fragmentos?: Array<{ t: string }>
 }
 
 interface DocView {
@@ -48,6 +51,7 @@ interface DocView {
   fileName: string
   createdAt?: string
   updatedAt?: string
+  tecnologia: TecnologiaTIC
 }
 
 const CHART_COLOR = '#0082AD'
@@ -61,6 +65,14 @@ const DIM_COLORS: Record<string, string> = {
 }
 const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const PIE_COLORS = ['#0A1F2B', '#0095C8', '#6A4C93', '#1E8E3E', '#D97706', '#B42318', '#0E7C86', '#7C3AED', '#64748B', '#0891B2']
+const USO_COLORS: Record<string, string> = {
+  Creado: '#0A1F2B',
+  Editado: '#0095C8',
+  Configurado: '#6A4C93',
+  'Usado existente': '#1E8E3E',
+  'No especificado': '#94A3B8',
+}
+const MOMENTOS_ORDEN = ['Planificación', 'Ejecución', 'Planificación y Ejecución', 'No especificado'] as const
 
 function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: string; years?: string[] }): { key: string; label: string; orden: number } {
   const iso = d.updatedAt || d.createdAt
@@ -96,6 +108,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const [fDocente, setFDocente] = useState('')
   const [fDimension, setFDimension] = useState('')
   const [fMonth, setFMonth] = useState('')
+  const [fMomento, setFMomento] = useState('')
+  const [fIA, setFIA] = useState('')
   const [detalleDocente, setDetalleDocente] = useState('')
 
   useEffect(() => {
@@ -130,6 +144,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       setFCategoria('')
       setFDimension('')
       setFMonth('')
+      setFMomento('')
+      setFIA('')
       setDetalleDocente('')
     }
   }, [embeddedLevel])
@@ -170,28 +186,49 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         fileName: d.fileName,
         createdAt: d.createdAt,
         updatedAt: d.updatedAt,
+        tecnologia: etiquetarTecnologia(d),
       }
     })
     const generados: DocView[] = analisis.map((a) => {
       const categoria = a.categoria
       const categorias = [...new Set([categoria, ...(a.categorias ?? [])])]
       const subs = (a.asignaturas ?? []).map((s) => s.trim()).filter(Boolean)
+      const asignaturas = subs.length ? subs : ['General']
+      const subject = subs.find((s) => s !== 'General') ?? 'General'
+      const year = a.anios?.[1] ?? a.anios?.[0] ?? '2026-2027'
+      const course = a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : ''
+      const fileName = `${a.nombre}.pdf`
+      const nivel = a.nivel || 'Secundaria'
+      const tecnologia = etiquetarTecnologia({
+        fileName,
+        categoria,
+        categorias,
+        subject,
+        asignaturas,
+        course,
+        nivel,
+        grados: a.grados ?? [],
+        dimensiones: a.dimensiones ?? [],
+        year,
+        texto: (a.fragmentos ?? []).map((f) => f.t).join(' '),
+      })
       return {
         id: a.id,
         origen: 'analisis',
         docente: a.docente === 'General' ? 'General' : a.docente,
-        year: a.anios?.[1] ?? a.anios?.[0] ?? '2026-2027',
+        year,
         years: a.anios?.length ? a.anios : ['2026-2027'],
-        nivel: a.nivel || 'Secundaria',
-        course: a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : '',
+        nivel,
+        course,
         grados: a.grados ?? [],
-        subject: subs.find((s) => s !== 'General') ?? 'General',
-        asignaturas: subs.length ? subs : ['General'],
+        subject,
+        asignaturas,
         categoria,
         categorias,
         dimensiones: a.dimensiones ?? [],
         puntajes: a.puntajes,
-        fileName: `${a.nombre}.pdf`,
+        fileName,
+        tecnologia,
       }
     })
     return [...subidos, ...generados]
@@ -248,9 +285,12 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       if (fCategoria && !d.categorias.some((c) => norm(c) === norm(fCategoria))) return false
       if (fDocente && d.docente !== fDocente) return false
       if (fDimension && !d.dimensiones.includes(fDimension)) return false
+      if (fMomento && d.tecnologia.momento !== fMomento) return false
+      if (fIA === 'si' && !d.tecnologia.usaIA) return false
+      if (fIA === 'no' && d.tecnologia.usaIA) return false
       return true
     })
-  }, [docs, fNivel, fYear, fMonth, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade, anioVigente])
+  }, [docs, fNivel, fYear, fMonth, fCourse, fSubject, fCategoria, fDocente, fDimension, fMomento, fIA, courseGrade, anioVigente])
 
   const radarData = useMemo(() => {
     return DIMENSIONES.map((dim) => {
@@ -434,6 +474,79 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const detalle = detalleDocente ? docenteRows.find((r) => r.name === detalleDocente) : undefined
   const docsDelDetalle = detalleDocente ? filtrados.filter((d) => d.docente === detalleDocente) : []
 
+  const momentoData = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const d of filtrados) counts.set(d.tecnologia.momento, (counts.get(d.tecnologia.momento) ?? 0) + 1)
+    return MOMENTOS_ORDEN.map((name) => ({ name, value: counts.get(name) ?? 0 })).filter((x) => x.value > 0)
+  }, [filtrados])
+
+  const docsConHerramientas = filtrados.filter((d) => d.tecnologia.herramientas.length > 0).length
+  const docsConIA = filtrados.filter((d) => d.tecnologia.usaIA).length
+
+  const herramientasTicData = useMemo(() => {
+    type Row = { name: string; total: number; Creado: number; Editado: number; Configurado: number; 'Usado existente': number; 'No especificado': number }
+    const map = new Map<string, Row>()
+    for (const d of filtrados) {
+      for (const h of d.tecnologia.herramientas) {
+        let row = map.get(h.nombre)
+        if (!row) {
+          row = { name: h.nombre, total: 0, Creado: 0, Editado: 0, Configurado: 0, 'Usado existente': 0, 'No especificado': 0 }
+          map.set(h.nombre, row)
+        }
+        row[h.uso] += 1
+        row.total += 1
+      }
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 12)
+  }, [filtrados])
+
+  const iaData = useMemo(() => {
+    const map = new Map<string, { name: string; modelos: number; agentes: number; total: number }>()
+    for (const d of filtrados) {
+      const nombres = new Map<string, 'modelo' | 'agente'>()
+      for (const m of d.tecnologia.modelosIA) if (m) nombres.set(m, 'modelo')
+      for (const a of d.tecnologia.agentesIA) if (a && !nombres.has(a)) nombres.set(a, 'agente')
+      for (const [name, tipo] of nombres) {
+        let row = map.get(name)
+        if (!row) { row = { name, modelos: 0, agentes: 0, total: 0 }; map.set(name, row) }
+        if (tipo === 'modelo') row.modelos += 1
+        else row.agentes += 1
+        row.total += 1
+      }
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 12)
+  }, [filtrados])
+
+  const recursosTicData = useMemo(() => {
+    const map = new Map<string, { name: string; fisicos: number; virtuales: number; total: number }>()
+    const add = (nombre: string, tipo: 'fisico' | 'virtual') => {
+      const name = nombre.trim()
+      if (!name) return
+      let row = map.get(name)
+      if (!row) { row = { name, fisicos: 0, virtuales: 0, total: 0 }; map.set(name, row) }
+      if (tipo === 'fisico') row.fisicos += 1
+      else row.virtuales += 1
+      row.total += 1
+    }
+    for (const d of filtrados) {
+      for (const r of new Set(d.tecnologia.recursosFisicos)) add(r, 'fisico')
+      for (const r of new Set(d.tecnologia.recursosVirtuales)) add(r, 'virtual')
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 12)
+  }, [filtrados])
+
+  const actividadesTicData = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of filtrados) for (const a of new Set(d.tecnologia.recursosActividades)) map.set(a, (map.get(a) ?? 0) + 1)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 12)
+  }, [filtrados])
+
+  const evidenciasTicData = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of filtrados) for (const e of new Set(d.tecnologia.evidencias)) map.set(e, (map.get(e) ?? 0) + 1)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 12)
+  }, [filtrados])
+
   const kpiCards = [
     { label: 'Promedio de auditoría', value: `${promedioAuditoria}/100`, sub: `${docentesUnicos} docente(s)` },
     { label: 'Documentos', value: String(filtrados.length), sub: 'en el filtro' },
@@ -472,6 +585,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             setFCategoria('')
             setFDimension('')
             setFMonth('')
+            setFMomento('')
+            setFIA('')
           }}
           style={{ minWidth: '220px' }}
         >
@@ -488,6 +603,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             setFCategoria('')
             setFDimension('')
             setFMonth('')
+            setFMomento('')
+            setFIA('')
             setDetalleDocente('')
           }}
           style={{ minWidth: '160px' }}
@@ -519,6 +636,15 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           <option value="">Todas las dimensiones</option>
           {DIMENSIONES.map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
+        <Select value={fMomento} onChange={(_, d) => setFMomento(d.value)} style={{ minWidth: '210px' }}>
+          <option value="">Todos los momentos</option>
+          {MOMENTOS_ORDEN.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fIA} onChange={(_, d) => setFIA(d.value)} style={{ minWidth: '170px' }}>
+          <option value="">Con y sin IA</option>
+          <option value="si">Usa IA</option>
+          <option value="no">Sin IA</option>
+        </Select>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '12px', marginBottom: '14px' }}>
@@ -529,6 +655,130 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             <Text size={100} style={{ color: 'var(--texto-suave)' }} block>{k.sub}</Text>
           </div>
         ))}
+      </div>
+
+      <div style={{ ...chartBox, marginBottom: '14px', background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)' }}>
+        <Text weight="semibold" size={500} block>Uso de tecnología en la práctica docente</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+          Etiquetado de los documentos de Documentos Docentes: momento pedagógico, herramientas o sitios y su uso (creado, editado, configurado o usado existente), inteligencia artificial, recursos físicos y virtuales, actividades y evidencias de implementación.
+        </Text>
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+          <Text size={200}>Documentos con herramientas: <strong>{docsConHerramientas}</strong></Text>
+          <Text size={200}>Documentos con IA: <strong>{docsConIA}</strong></Text>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Momento pedagógico</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos que evidencian uso de tecnología en la planificación, en la ejecución o en ambas.</Text>
+          {momentoData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(240, momentoData.length * 46)}>
+              <BarChart data={momentoData} layout="vertical" margin={{ top: 8, right: 36, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 11 }} />
+                <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
+                <Bar dataKey="value" fill={CHART_COLOR} radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
+        </div>
+
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Uso de inteligencia artificial</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Modelos y agentes inteligentes identificados en los documentos ({docsConIA} documento(s) con IA).</Text>
+          {iaData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(280, iaData.length * 30)}>
+              <BarChart data={iaData} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={175} tick={{ fontSize: 11 }} />
+                <RTooltip formatter={(value, name) => [`${value} documento(s)`, String(name)]} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="modelos" name="Modelo IA" stackId="ia" fill="#0095C8" />
+                <Bar dataKey="agentes" name="Agente IA" stackId="ia" fill="#6A4C93" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>{docsConIA ? 'IA mencionada sin modelo o agente especificado.' : 'Ningún documento etiquetado usa IA en los filtros seleccionados.'}</Text>}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Herramientas y sitios usados</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Herramientas o sitios identificados y cómo se usaron: creado, editado, configurado o usado existente.</Text>
+          {herramientasTicData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(320, herramientasTicData.length * 30)}>
+              <BarChart data={herramientasTicData} layout="vertical" margin={{ top: 8, right: 24, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={175} tick={{ fontSize: 11 }} />
+                <RTooltip formatter={(value, name) => [`${value} documento(s)`, String(name)]} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {USOS_HERRAMIENTA.map((uso) => <Bar key={uso} dataKey={uso} name={uso} stackId="herramientas" fill={USO_COLORS[uso]} />)}
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin herramientas identificadas para los filtros seleccionados.</Text>}
+        </div>
+
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Recursos físicos y virtuales</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Recursos físicos y virtuales detectados en los documentos etiquetados.</Text>
+          {recursosTicData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(320, recursosTicData.length * 30)}>
+              <BarChart data={recursosTicData} layout="vertical" margin={{ top: 8, right: 24, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 11 }} />
+                <RTooltip formatter={(value, name) => [`${value} documento(s)`, String(name)]} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="fisicos" name="Físicos" stackId="recursos" fill="#D97706" />
+                <Bar dataKey="virtuales" name="Virtuales" stackId="recursos" fill="#0E7C86" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin recursos identificados para los filtros seleccionados.</Text>}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Recursos y actividades identificadas</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Actividades y recursos pedagógicos detectados en los documentos.</Text>
+          {actividadesTicData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(280, actividadesTicData.length * 26)}>
+              <BarChart data={actividadesTicData} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 10 }} />
+                <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
+                <Bar dataKey="value" fill="#7C3AED" radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin actividades identificadas para los filtros seleccionados.</Text>}
+        </div>
+
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Evidencias de implementación</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Evidencias identificadas de cómo se pusieron en práctica las tecnologías.</Text>
+          {evidenciasTicData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(280, evidenciasTicData.length * 26)}>
+              <BarChart data={evidenciasTicData} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={200} tick={{ fontSize: 10 }} />
+                <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
+                <Bar dataKey="value" fill="#1E8E3E" radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin evidencias identificadas para los filtros seleccionados.</Text>}
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
