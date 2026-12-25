@@ -9,6 +9,11 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile, docenteFolder } from '../../services/docenteDocs'
 import { dimensionesDeCategoria } from '../../services/docenteDocsTags'
+import {
+  MOMENTOS_TIC, USOS_HERRAMIENTA, etiquetarTecnologia, formatearHerramientasTIC,
+  parseHerramientasTIC, parseListaTags, resumenTecnologiaTIC,
+} from '../../services/tecnologiaTags'
+import type { MomentoUsoTIC, TipoUsoHerramienta } from '../../services/tecnologiaTags'
 import { ANIOS_ESCOLARES } from '../../services/anioEscolar'
 import { useAnioVigente } from '../../hooks/useAnioVigente'
 import { graphErrorMessage } from '../../services/graph'
@@ -117,6 +122,17 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const [selOwner, setSelOwner] = useState('')
   const [selCategoria, setSelCategoria] = useState('General')
   const [busy, setBusy] = useState(false)
+  const [ticMomento, setTicMomento] = useState<MomentoUsoTIC>('No especificado')
+  const [ticUnidad, setTicUnidad] = useState('')
+  const [ticHerramientas, setTicHerramientas] = useState('')
+  const [ticUsoHerramienta, setTicUsoHerramienta] = useState<TipoUsoHerramienta>('Usado existente')
+  const [ticRecursosActividades, setTicRecursosActividades] = useState('')
+  const [ticEvidencias, setTicEvidencias] = useState('')
+  const [ticUsaIA, setTicUsaIA] = useState(false)
+  const [ticModelosIA, setTicModelosIA] = useState('')
+  const [ticAgentesIA, setTicAgentesIA] = useState('')
+  const [ticRecursosFisicos, setTicRecursosFisicos] = useState('')
+  const [ticRecursosVirtuales, setTicRecursosVirtuales] = useState('')
 
   useEffect(() => {
     setFYear(anioVigente)
@@ -162,6 +178,21 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
       }
       const subs = (a.asignaturas ?? []).map((s) => s.trim()).filter(Boolean)
       const principal = subs.find((s) => s !== 'General') ?? 'General'
+      const fileName = `${a.nombre}.pdf`
+      const course = a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : ''
+      const tecnologiaTic = etiquetarTecnologia({
+        fileName,
+        categoria: a.categoria,
+        categorias: a.categorias ?? [],
+        subject: principal,
+        asignaturas: subs,
+        course,
+        nivel: a.nivel || 'Secundaria',
+        grados: a.grados ?? [],
+        dimensiones: a.dimensiones ?? [],
+        year: anioVigente,
+        texto: (a.fragmentos ?? []).map((f) => f.t).join(' '),
+      })
       return {
         id: a.id,
         ownerId: best?.id ?? `analisis-${a.id}`,
@@ -169,7 +200,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         year: anioVigente,
         years: [anioVigente],
         nivel: a.nivel || 'Secundaria',
-        course: a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : '',
+        course,
         grados: a.grados ?? [],
         subject: principal,
         categoria: a.categoria,
@@ -178,12 +209,13 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         puntajesDimensiones: a.puntajes ?? {},
         asignaturas: subs.length ? subs : ['General'],
         origen: 'analisis' as const,
-        fileName: `${a.nombre}.pdf`,
+        fileName,
         ref: '',
         webUrl: a.pdf ?? a.docx ?? '',
         mimeType: 'application/pdf',
         createdAt: '',
         updatedAt: '',
+        tecnologiaTic,
       }
     })
   }, [analisisDocs, teachers, anioVigente])
@@ -268,6 +300,21 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const puedeSubir = !!fYear && !!fCourse && !!fSubject && !!fCategoria
   const docenteActualNombre = teacherById(myId)?.fullName ?? user?.displayName ?? user?.email ?? ''
 
+  const aplicarTagsAuto = (base: Parameters<typeof etiquetarTecnologia>[0]) => {
+    const t = etiquetarTecnologia(base)
+    setTicMomento(t.momento)
+    setTicUnidad(t.unidad)
+    setTicHerramientas(formatearHerramientasTIC(t.herramientas))
+    setTicUsoHerramienta(t.herramientas[0]?.uso ?? 'Usado existente')
+    setTicRecursosActividades(t.recursosActividades.join(', '))
+    setTicEvidencias(t.evidencias.join(', '))
+    setTicUsaIA(t.usaIA)
+    setTicModelosIA(t.modelosIA.join(', '))
+    setTicAgentesIA(t.agentesIA.join(', '))
+    setTicRecursosFisicos(t.recursosFisicos.join(', '))
+    setTicRecursosVirtuales(t.recursosVirtuales.join(', '))
+  }
+
   const abrirNuevo = () => {
     if (!puedeSubir) {
       toaster.dispatchToast('Selecciona año educativo, curso, asignatura y categoría para subir un documento.', { intent: 'error' })
@@ -280,6 +327,17 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     setSelSubject(fSubject)
     setSelCategoria(fCategoria)
     setSelOwner(isManager ? (fOwner || teachersForLevel[0]?.id || '') : myId)
+    aplicarTagsAuto({
+      fileName: '',
+      categoria: fCategoria,
+      categorias: [fCategoria],
+      subject: fSubject,
+      asignaturas: [fSubject],
+      course: fCourse,
+      nivel: courseLevel.get(fCourse) ?? nivel,
+      year: fYear,
+      ownerName: docenteActualNombre,
+    })
     setOpen(true)
   }
 
@@ -292,6 +350,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     setSelSubject(d.subject)
     setSelOwner(d.ownerId)
     setSelCategoria(d.categoria ?? 'General')
+    aplicarTagsAuto(d)
     setOpen(true)
   }
 
@@ -313,6 +372,37 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     setBusy(true)
     try {
       const now = new Date().toISOString()
+      const finalFileName = file?.name ?? editing?.fileName ?? ''
+      const auto = etiquetarTecnologia({
+        fileName: finalFileName,
+        categoria: selCategoria || 'General',
+        categorias: [selCategoria || 'General'],
+        subject: selSubject,
+        asignaturas: [selSubject],
+        course: selCourse,
+        nivel: courseLevel.get(selCourse) ?? nivel,
+        year: selYear,
+        ownerName,
+        mimeType: file?.type ?? editing?.mimeType,
+      })
+      const lista = (valor: string, respaldo: string[]) => {
+        const parsed = parseListaTags(valor)
+        return parsed.length ? parsed : respaldo
+      }
+      const herramientas = parseHerramientasTIC(ticHerramientas, ticUsoHerramienta)
+      const tecnologiaTic = {
+        momento: ticMomento !== 'No especificado' ? ticMomento : auto.momento,
+        unidad: ticUnidad.trim() || auto.unidad,
+        recursosActividades: lista(ticRecursosActividades, auto.recursosActividades),
+        herramientas: herramientas.length ? herramientas : auto.herramientas,
+        evidencias: lista(ticEvidencias, auto.evidencias),
+        usaIA: ticUsaIA || auto.usaIA,
+        modelosIA: lista(ticModelosIA, auto.modelosIA),
+        agentesIA: lista(ticAgentesIA, auto.agentesIA),
+        recursosFisicos: lista(ticRecursosFisicos, auto.recursosFisicos),
+        recursosVirtuales: lista(ticRecursosVirtuales, auto.recursosVirtuales),
+        etiquetadoAutomatico: false,
+      }
       if (editing) {
         let ref = editing.ref
         let webUrl = editing.webUrl
@@ -328,7 +418,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           size = file.size
           mimeType = file.type
         }
-        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, categoria: selCategoria || 'General', dimensiones: dimensionesDeCategoria(selCategoria || 'General'), ref, webUrl, fileName, size, mimeType, updatedAt: now })
+        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, categoria: selCategoria || 'General', dimensiones: dimensionesDeCategoria(selCategoria || 'General'), ref, webUrl, fileName, size, mimeType, updatedAt: now, tecnologiaTic })
         toaster.dispatchToast('Documento actualizado.', { intent: 'success' })
       } else {
         const up = await uploadDocenteFile(docenteFolder(selYear, selCourse, selSubject), file as File)
@@ -349,6 +439,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           mimeType: (file as File).type,
           createdAt: now,
           updatedAt: now,
+          tecnologiaTic,
         }
         await docsCol.save(rec)
         toaster.dispatchToast('Documento subido.', { intent: 'success' })
@@ -465,6 +556,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                 <TableHeaderCell>Curso</TableHeaderCell>
                 <TableHeaderCell>Asignatura</TableHeaderCell>
                 <TableHeaderCell>Categoría</TableHeaderCell>
+                <TableHeaderCell>Etiquetado TIC</TableHeaderCell>
                 <TableHeaderCell>Docente</TableHeaderCell>
                 <TableHeaderCell>Actualizado</TableHeaderCell>
                 <TableHeaderCell>Acciones</TableHeaderCell>
@@ -482,6 +574,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                   <TableCell>{d.course || '—'}</TableCell>
                   <TableCell>{d.origen === 'analisis' && (d.asignaturas?.length ?? 0) > 0 ? d.asignaturas!.join(', ') : d.subject}</TableCell>
                   <TableCell>{[[d.categoria ?? 'General'], ...(d.categorias ?? [])].filter((v, i, a) => a.indexOf(v) === i).join(', ')}</TableCell>
+                  <TableCell><Text size={200}>{resumenTecnologiaTIC(etiquetarTecnologia(d))}</Text></TableCell>
                   <TableCell>{d.ownerName}</TableCell>
                   <TableCell>{(d.updatedAt || '').slice(0, 10)}</TableCell>
                   <TableCell>
@@ -494,7 +587,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
               ))}
               {filtrados.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8}>
+                  <TableCell colSpan={9}>
                     <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay documentos para mostrar. Pulsa «Subir documento» para agregar el primero.</Text>
                   </TableCell>
                 </TableRow>
@@ -509,7 +602,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         onOpenChange={(o) => { if (!o) setOpen(false) }}
         title={editing ? 'Modificar documento' : 'Subir documento'}
         subtitle={editing ? 'Datos del documento.' : 'El documento se guardará con el año, curso, asignatura, categoría y docente seleccionados en los filtros.'}
-        width={640}
+        width={760}
         actions={
           <>
             <Button appearance="secondary" onClick={() => setOpen(false)} disabled={busy}>Cancelar</Button>
@@ -538,13 +631,78 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
             type="file"
             accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"
             style={{ display: 'none' }}
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null
+              setFile(f)
+              if (f && !editing) {
+                aplicarTagsAuto({
+                  fileName: f.name,
+                  mimeType: f.type,
+                  categoria: selCategoria || 'General',
+                  categorias: [selCategoria || 'General'],
+                  subject: selSubject,
+                  asignaturas: [selSubject],
+                  course: selCourse,
+                  nivel: courseLevel.get(selCourse) ?? nivel,
+                  year: selYear,
+                  ownerName: isManager ? teacherById(selOwner)?.fullName : docenteActualNombre,
+                })
+              }
+            }}
           />
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <Button appearance="secondary" icon={<ArrowUploadRegular />} onClick={() => fileRef.current?.click()} disabled={busy}>Seleccionar archivo</Button>
             <Text size={200} style={{ color: 'var(--texto-suave)' }}>{file ? file.name : editing ? editing.fileName : 'Ningún archivo seleccionado'}</Text>
           </div>
         </FormField>
+        <div style={{ background: '#F3F7FB', border: '1px solid #D7E6F2', borderRadius: '10px', padding: '10px 12px', marginTop: '8px' }}>
+          <Text weight="semibold" block>Etiquetado de uso de tecnología</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+            Se completa automáticamente con reglas según archivo, categoría, asignatura y curso. Puedes ajustar los datos para planificación, ejecución, herramientas, IA, recursos y evidencias.
+          </Text>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+            <FormField label="Momento pedagógico">
+              <Select value={ticMomento} onChange={(_, d) => setTicMomento(d.value as MomentoUsoTIC)}>
+                {MOMENTOS_TIC.map((m) => <option key={m} value={m}>{m}</option>)}
+              </Select>
+            </FormField>
+            <FormField label="Unidad de aprendizaje">
+              <Input value={ticUnidad} onChange={(_, d) => setTicUnidad(d.value)} placeholder="Ej: Unidad 1" />
+            </FormField>
+            <FormField label="Herramientas / sitios" hint="Ej: PowerPoint (creado), YouTube (usado existente)">
+              <Input value={ticHerramientas} onChange={(_, d) => setTicHerramientas(d.value)} />
+            </FormField>
+            <FormField label="Uso si no se indica">
+              <Select value={ticUsoHerramienta} onChange={(_, d) => setTicUsoHerramienta(d.value as TipoUsoHerramienta)}>
+                {USOS_HERRAMIENTA.map((u) => <option key={u} value={u}>{u}</option>)}
+              </Select>
+            </FormField>
+            <FormField label="Recursos y actividades" hint="Separados por coma">
+              <Input value={ticRecursosActividades} onChange={(_, d) => setTicRecursosActividades(d.value)} />
+            </FormField>
+            <FormField label="Evidencias de práctica">
+              <Input value={ticEvidencias} onChange={(_, d) => setTicEvidencias(d.value)} />
+            </FormField>
+            <FormField label="¿Usó inteligencia artificial?">
+              <Select value={ticUsaIA ? 'si' : 'no'} onChange={(_, d) => setTicUsaIA(d.value === 'si')}>
+                <option value="no">No</option>
+                <option value="si">Sí</option>
+              </Select>
+            </FormField>
+            <FormField label="Modelos IA">
+              <Input value={ticModelosIA} onChange={(_, d) => setTicModelosIA(d.value)} placeholder="Ej: ChatGPT, Gemini" />
+            </FormField>
+            <FormField label="Agentes inteligentes">
+              <Input value={ticAgentesIA} onChange={(_, d) => setTicAgentesIA(d.value)} placeholder="Ej: Microsoft Copilot" />
+            </FormField>
+            <FormField label="Recursos físicos">
+              <Input value={ticRecursosFisicos} onChange={(_, d) => setTicRecursosFisicos(d.value)} placeholder="Ej: proyector, pizarra" />
+            </FormField>
+            <FormField label="Recursos virtuales">
+              <Input value={ticRecursosVirtuales} onChange={(_, d) => setTicRecursosVirtuales(d.value)} placeholder="Ej: video, Libro Abierto" />
+            </FormField>
+          </div>
+        </div>
       </ModalForm>
     </div>
   )

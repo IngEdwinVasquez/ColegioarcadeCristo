@@ -1,4 +1,5 @@
 import type { Role } from './roles'
+import type { TecnologiaTIC } from '../services/tecnologiaTags'
 
 /**
  * Usuario del sistema. El `id` es el identificador de objeto (oid) de Microsoft Entra ID.
@@ -1399,6 +1400,8 @@ export interface DocenteDocumento {
   mimeType?: string
   createdAt: string
   updatedAt: string
+  /** Etiquetado de uso de tecnología: momento pedagógico, herramientas, IA, recursos y evidencias. */
+  tecnologiaTic?: TecnologiaTIC
 }
 
 /** Documento oficial MINERD o aportado por docentes para la planificación. */
