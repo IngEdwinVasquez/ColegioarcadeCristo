@@ -50,13 +50,13 @@ const CHART_GRID = '#D9E6EF'
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
 
-export function PanelDocumentosDocentes() {
+export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: string } = {}) {
   const { grades } = useApp()
   const docsCol = useCollection<DocenteDocumento>(dataService.getDocenteDocs)
   const [analisis, setAnalisis] = useState<AnalisisDoc[]>([])
   const [cargandoAnalisis, setCargandoAnalisis] = useState(true)
 
-  const [fNivel, setFNivel] = useState('')
+  const [fNivel, setFNivel] = useState(embeddedLevel ?? '')
   const [fYear, setFYear] = useState('')
   const [fCourse, setFCourse] = useState('')
   const [fSubject, setFSubject] = useState('')
@@ -76,9 +76,20 @@ export function PanelDocumentosDocentes() {
 
   useEffect(() => {
     const onChange = () => { void docsCol.refresh() }
+    const onVisible = () => { if (document.visibilityState === 'visible') onChange() }
     window.addEventListener(DATA_CHANGED_EVENT, onChange)
-    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChange)
+    window.addEventListener('focus', onChange)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, onChange)
+      window.removeEventListener('focus', onChange)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [docsCol.refresh])
+
+  useEffect(() => {
+    if (embeddedLevel) setFNivel(embeddedLevel)
+  }, [embeddedLevel])
 
   const courseGrade = useMemo(() => {
     const m = new Map<string, number>()
@@ -227,10 +238,12 @@ export function PanelDocumentosDocentes() {
   return (
     <div>
       <div style={filtersRow}>
-        <Select value={fNivel} onChange={(_, d) => setFNivel(d.value)} style={{ minWidth: '150px' }}>
-          <option value="">Todos los niveles</option>
-          {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
-        </Select>
+        {!embeddedLevel && (
+          <Select value={fNivel} onChange={(_, d) => setFNivel(d.value)} style={{ minWidth: '150px' }}>
+            <option value="">Todos los niveles</option>
+            {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
+          </Select>
+        )}
         <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '150px' }}>
           <option value="">Todos los años</option>
           {opciones.years.map((x) => <option key={x} value={x}>{x}</option>)}
