@@ -30,6 +30,23 @@ const useStyles = makeStyles({
  * No usa Service Worker: compara la marca de versión del build (`/version.json`),
  * de modo que nunca se sirve contenido viejo desde caché.
  */
+async function recargarUltimaVersion(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(regs.map((r) => r.unregister()))
+    }
+    if ('caches' in window) {
+      const keys = await window.caches.keys()
+      await Promise.all(keys.map((k) => window.caches.delete(k)))
+    }
+  } catch {
+    /* sin service worker o sin caché */
+  }
+  const url = `${window.location.pathname}?v=${Date.now()}${window.location.hash}`
+  window.location.replace(url)
+}
+
 export function VersionPrompt() {
   const styles = useStyles()
   const [nueva, setNueva] = useState(false)
@@ -64,7 +81,7 @@ export function VersionPrompt() {
   return (
     <div className={styles.bar}>
       <Text className={styles.text}>Hay una nueva versión del sistema disponible.</Text>
-      <Button size="small" appearance="primary" icon={<ArrowSyncRegular />} onClick={() => window.location.reload()}>
+      <Button size="small" appearance="primary" icon={<ArrowSyncRegular />} onClick={() => void recargarUltimaVersion()}>
         Actualizar ahora
       </Button>
     </div>
