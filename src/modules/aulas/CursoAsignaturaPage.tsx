@@ -131,6 +131,7 @@ export function CursoAsignaturaPage() {
   const [nuevoLabel, setNuevoLabel] = useState<CursoLabel | null>(null)
   const [nuevoRecurso, setNuevoRecurso] = useState<{ unidadId: string; recurso: CursoRecurso } | null>(null)
   const [nuevaActividad, setNuevaActividad] = useState<{ unidadId: string; act: CursoActividad } | null>(null)
+  const [actividadVista, setActividadVista] = useState<{ unidad: CursoUnidad; actividad: CursoActividad } | null>(null)
   const [entregaTarget, setEntregaTarget] = useState<{ unidadId: string; actividadId: string } | null>(null)
   const [entregaEstudiante, setEntregaEstudiante] = useState('')
 
@@ -1219,7 +1220,16 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                       {u.actividades.map((a) => (
                         <TableHeaderCell key={a.id}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                            <span>{a.titulo}{a.peso != null ? ` (${a.peso}%)` : ''}</span>
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              title="Ver actividad"
+                              onClick={() => setActividadVista({ unidad: u, actividad: a })}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActividadVista({ unidad: u, actividad: a }) } }}
+                              style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                            >
+                              {a.titulo}{a.peso != null ? ` (${a.peso}%)` : ''}
+                            </span>
                             {editable && (
                               <Tooltip content="Corregir entregas de esta actividad con IA" relationship="label" withArrow>
                                 <Button
@@ -1484,6 +1494,35 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
           const u = draft?.units.find((x) => x.id === informeUnidad.unidadId)
           return u?.informeFecha ? <Text size={200} block style={{ color: 'var(--texto-suave)' }}>Último informe: {u.informeFecha}</Text> : null
         })()}
+      </ModalForm>
+
+      <ModalForm
+        open={!!actividadVista}
+        onOpenChange={(o) => { if (!o) setActividadVista(null) }}
+        title={actividadVista?.actividad.titulo ?? 'Actividad'}
+        subtitle={actividadVista ? `${actividadVista.unidad.titulo}${actividadVista.actividad.peso != null ? ` · ${actividadVista.actividad.peso}% de la unidad` : ''}` : ''}
+        width={700}
+        actions={<Button appearance="secondary" onClick={() => setActividadVista(null)}>Cerrar</Button>}
+      >
+        {actividadVista && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {actividadVista.actividad.imageRef && <RefImage fileRef={actividadVista.actividad.imageRef} style={{ maxWidth: '100%', maxHeight: '260px', objectFit: 'contain', borderRadius: '10px' }} alt={actividadVista.actividad.titulo} />}
+            {actividadVista.actividad.tema && <Text size={200} block><strong>Tema:</strong> {actividadVista.actividad.tema}</Text>}
+            {actividadVista.actividad.instrucciones && <Text size={300} block style={{ whiteSpace: 'pre-wrap' }}>{actividadVista.actividad.instrucciones}</Text>}
+            {actividadVista.actividad.puntos != null && <Text size={200} block><strong>Puntos:</strong> {actividadVista.actividad.puntos}</Text>}
+            {actividadVista.actividad.desde && <Text size={200} block><strong>Desde:</strong> {actividadVista.actividad.desde}</Text>}
+            {actividadVista.actividad.hasta && <Text size={200} block><strong>Entrega hasta:</strong> {actividadVista.actividad.hasta}</Text>}
+            {(actividadVista.actividad.enlace || actividadVista.actividad.guiaRef) && (
+              <div className={styles.actions}>
+                {actividadVista.actividad.enlace && <Button size="small" appearance="secondary" icon={<ArrowRightRegular />} onClick={() => window.open(actividadVista.actividad.enlace, '_blank')}>Abrir enlace de la actividad</Button>}
+                {actividadVista.actividad.guiaRef && <Button size="small" appearance="secondary" icon={<ArrowRightRegular />} onClick={() => void abrirGuia(actividadVista.actividad.guiaRef!)}>Ver documento guía{actividadVista.actividad.guiaNombre ? `: ${actividadVista.actividad.guiaNombre}` : ''}</Button>}
+              </div>
+            )}
+            {!actividadVista.actividad.tema && !actividadVista.actividad.instrucciones && !actividadVista.actividad.enlace && !actividadVista.actividad.guiaRef && !actividadVista.actividad.imageRef && (
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>Esta actividad no tiene detalles adicionales.</Text>
+            )}
+          </div>
+        )}
       </ModalForm>
 
       <ModalCrearIA
