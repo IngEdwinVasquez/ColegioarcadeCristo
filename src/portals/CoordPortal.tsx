@@ -10,7 +10,6 @@ import { AnualPlanPage } from '../modules/anualPlan/AnualPlanPage'
 import { AulasNivelPage } from '../modules/coordinacion/AulasNivelPage'
 import { CursoAsignaturaPage } from '../modules/aulas/CursoAsignaturaPage'
 import { RegistroGradoPage } from '../modules/registro/RegistroGradoPage'
-import { CorregirExamenPage } from '../modules/academico/CorregirExamenPage'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { GestionTicPage } from '../modules/tecnologia/GestionTicPage'
 import { AcademicaTecPage } from '../modules/tecnologia/AcademicaTecPage'
@@ -43,7 +42,6 @@ const NAV: NavItem[] = [
   { to: '/coordinacion/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
   { to: '/coordinacion/gestion-academica', label: 'Agregar Asignaturas', icon: <BookRegular />, group: 'Gestión' },
   { to: '/coordinacion/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
-  { to: '/coordinacion/corregir-examen', label: 'Corregir examen (IA)', icon: <ClipboardTaskRegular />, group: 'Académico' },
   { to: '/coordinacion/gestion-tic', label: 'Gestión de Coordinación Pedagógica', icon: <ClipboardTaskRegular />, group: 'Gestión' },
   { to: '/coordinacion/copilot', label: 'Copilot', icon: <SparkleRegular />, group: 'Herramientas' },
 ]
@@ -66,7 +64,7 @@ export function CoordPortal() {
         <Route path="aulas" element={<AulasNivelPage />} />
         <Route path="aulas/:gradeId/:section/:subjectId/virtual" element={<CursoAsignaturaPage />} />
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'coordinacion' }} />} />
-        <Route path="corregir-examen" element={<CorregirExamenPage />} />
+        <Route path="corregir-examen" element={<Navigate to="/coordinacion/aulas" replace />} />
         <Route path="carga-horaria" element={<Navigate to="/coordinacion/aulas?vista=carga" replace />} />
         <Route path="documentos" element={<Navigate to="/coordinacion/aulas?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/coordinacion/aulas?vista=documentos" replace />} />
