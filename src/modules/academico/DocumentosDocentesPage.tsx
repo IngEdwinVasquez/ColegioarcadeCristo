@@ -17,6 +17,8 @@ import type { DocenteDocumento } from '../../types'
 const MANAGER_ROLES = ['admin', 'coordinacion', 'tecnologia']
 const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
 
+const ANIO_TODOS = '2026-2027'
+
 const CATEGORIAS = [
   'General',
   'Planificación',
@@ -232,7 +234,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     const normSubj = (s: string) => s.trim().toLowerCase()
     const selectedGrade = fCourse ? courseGrade.get(fCourse) : undefined
     return visibles
-      .filter((d) => !fYear || d.year === fYear || (d.years ?? []).includes(fYear))
+      .filter((d) => !fYear || fYear === ANIO_TODOS || d.year === fYear || (d.years ?? []).includes(fYear))
       .filter((d) => !fCourse || d.course === fCourse || (d.origen === 'analisis' && selectedGrade != null && (d.grados ?? []).includes(selectedGrade)))
       .filter((d) => !fSubject || normSubj(d.subject) === normSubj(fSubject) || (d.asignaturas ?? []).some((s) => normSubj(s) === normSubj(fSubject)))
       .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria)
