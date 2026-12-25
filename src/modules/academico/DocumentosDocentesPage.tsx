@@ -68,6 +68,8 @@ interface AnalisisDoc {
   gradosTexto?: string
   pdf?: string
   docx?: string
+  createdAt?: string
+  updatedAt?: string
   fragmentos?: Array<{ p: number; a: string[]; t: string }>
 }
 
@@ -213,8 +215,8 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         ref: '',
         webUrl: a.pdf ?? a.docx ?? '',
         mimeType: 'application/pdf',
-        createdAt: '',
-        updatedAt: '',
+        createdAt: a.createdAt ?? '',
+        updatedAt: a.updatedAt ?? '',
         tecnologiaTic,
       }
     })
