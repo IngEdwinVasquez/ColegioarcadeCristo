@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Select, Spinner, Text } from '@fluentui/react-components'
-import { SearchRegular } from '@fluentui/react-icons'
+import { ArrowSyncRegular, SearchRegular } from '@fluentui/react-icons'
+import { recargarUltimaVersion } from '../../utils/actualizarApp'
 import { ModalForm } from '../../components/shared/ModalForm'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
@@ -718,6 +719,9 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           {opciones.years.map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
         <Text size={200} style={{ color: 'var(--texto-suave)' }}>Los documentos se consideran parte del año escolar vigente seleccionado.</Text>
+        <Button appearance="secondary" icon={<ArrowSyncRegular />} style={{ marginLeft: 'auto' }} onClick={() => void recargarUltimaVersion()}>
+          Actualizar
+        </Button>
       </div>
       <div style={filtersRow}>
         <Select
