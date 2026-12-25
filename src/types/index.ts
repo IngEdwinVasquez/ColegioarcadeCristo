@@ -1381,6 +1381,8 @@ export interface DocenteDocumento {
   subject: string
   /** Categoría del documento (para el filtro de categoría). */
   categoria?: string
+  /** Categorías etiquetadas en los fragmentos (incluye categorías MINERD). */
+  categorias?: string[]
   /** Asignaturas detectadas/etiquetadas en los fragmentos del documento. */
   asignaturas?: string[]
   /** Origen: documento subido por docente o documento generado del análisis de carpetas. */
