@@ -4,6 +4,7 @@ import { CoordDashboard } from '../modules/coordinacion/CoordDashboard'
 import { PersonasNivel } from '../modules/coordinacion/PersonasNivel'
 import { HorariosPage } from '../modules/coordinacion/HorariosPage'
 import { AcompanamientosPage } from '../modules/coordinacion/AcompanamientosPage'
+import { AuditoriaCoordinacionPage } from '../modules/coordinacion/auditoria/AuditoriaCoordinacionPage'
 import { CumplimientoPage } from '../modules/coordinacion/CumplimientoPage'
 import { PlanificacionNivel } from '../modules/coordinacion/PlanificacionNivel'
 import { AnualPlanPage } from '../modules/anualPlan/AnualPlanPage'
@@ -38,6 +39,7 @@ const NAV: NavItem[] = [
   { to: '/coordinacion/planificacion', label: 'Planificación del Nivel', icon: <NotebookRegular />, group: 'Académico' },
   { to: '/coordinacion/acompanamientos', label: 'Acompañamiento Docente', icon: <HeartPulseRegular />, group: 'Académico' },
   { to: '/coordinacion/cumplimiento', label: 'Cumplimiento', icon: <CheckmarkCircleRegular />, group: 'Académico' },
+  { to: '/coordinacion/auditoria-pedagogica', label: 'Auditoría de Coordinación Pedagógica', icon: <ClipboardTaskRegular />, group: 'Informes' },
   { to: '/coordinacion/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/coordinacion/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
   { to: '/coordinacion/gestion-academica', label: 'Agregar Asignaturas', icon: <BookRegular />, group: 'Gestión' },
@@ -57,6 +59,7 @@ export function CoordPortal() {
         <Route path="planificacion-anual" element={<AnualPlanPage />} />
         <Route path="planificador-ia" element={<PlanificadorPage />} />
         <Route path="acompanamientos" element={<AcompanamientosPage />} />
+        <Route path="auditoria-pedagogica" element={<AuditoriaCoordinacionPage />} />
         <Route path="cumplimiento" element={<CumplimientoPage />} />
         <Route path="promocion" element={<PromocionPage />} />
         <Route path="asignaciones" element={<AsignacionesPage />} />

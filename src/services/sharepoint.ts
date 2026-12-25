@@ -61,6 +61,15 @@ export const SPO_LISTS = {
   ticAuditoriaConfig: 'ARC_TicAuditoriaConfig',
   docenteDocs: 'ARC_DocenteDocs',
   minerdDocs: 'ARC_MinerdDocs',
+  audCoordConfig: 'ARC_AudCoordConfig',
+  audCoordEvidencias: 'ARC_AudCoordEvidencias',
+  audCoordPlanes: 'ARC_AudCoordPlanes',
+  audCoordObservaciones: 'ARC_AudCoordObservaciones',
+  audCoordRetroalimentaciones: 'ARC_AudCoordRetroalimentaciones',
+  audCoordAcuerdos: 'ARC_AudCoordAcuerdos',
+  audCoordPlanesMejora: 'ARC_AudCoordPlanesMejora',
+  audCoordCalendario: 'ARC_AudCoordCalendario',
+  audCoordTransversales: 'ARC_AudCoordTransversales',
 } as const
 
 export type SpoListName = (typeof SPO_LISTS)[keyof typeof SPO_LISTS]
@@ -131,7 +140,7 @@ interface GraphColumn {
   name: string
 }
 
-const PROVISION_KEY = 'arca_spo_provisioned_v22'
+const PROVISION_KEY = 'arca_spo_provisioned_v23'
 
 /** Nombre de lista → id de SharePoint (se rellena al aprovisionar o a demanda). */
 const listIds = new Map<string, string>()
