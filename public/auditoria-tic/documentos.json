@@ -1,0 +1,194 @@
+{
+  "informes": {
+    "docentes": [
+      {
+        "nombre": "Angela Yuden",
+        "docx": "/auditoria-tic/documentos/informes/Angela%20Yuden.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Angela%20Yuden.pdf"
+      },
+      {
+        "nombre": "Enyer Guerrero",
+        "docx": "/auditoria-tic/documentos/informes/Enyer%20Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Enyer%20Guerrero.pdf"
+      },
+      {
+        "nombre": "Esther Noemi Abreu Bart",
+        "docx": "/auditoria-tic/documentos/informes/Esther%20Noemi%20Abreu%20Bart.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Esther%20Noemi%20Abreu%20Bart.pdf"
+      },
+      {
+        "nombre": "Nercy Marisol Jimenez",
+        "docx": "/auditoria-tic/documentos/informes/Nercy%20Marisol%20Jimenez.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Nercy%20Marisol%20Jimenez.pdf"
+      },
+      {
+        "nombre": "Noemi Cruz Beras",
+        "docx": "/auditoria-tic/documentos/informes/Noemi%20Cruz%20Beras.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Noemi%20Cruz%20Beras.pdf"
+      },
+      {
+        "nombre": "Richard De Castro",
+        "docx": "/auditoria-tic/documentos/informes/Richard%20De%20Castro.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Richard%20De%20Castro.pdf"
+      },
+      {
+        "nombre": "Rosangelica Garcia Maldonado",
+        "docx": "/auditoria-tic/documentos/informes/Rosangelica%20Garcia%20Maldonado.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Rosangelica%20Garcia%20Maldonado.pdf"
+      },
+      {
+        "nombre": "Santa D.Guerrero",
+        "docx": "/auditoria-tic/documentos/informes/Santa%20D.Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Santa%20D.Guerrero.pdf"
+      },
+      {
+        "nombre": "Yefry Frias",
+        "docx": "/auditoria-tic/documentos/informes/Yefry%20Frias.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Yefry%20Frias.pdf"
+      },
+      {
+        "nombre": "Yissel Mejia",
+        "docx": "/auditoria-tic/documentos/informes/Yissel%20Mejia.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Yissel%20Mejia.pdf"
+      },
+      {
+        "nombre": "Yossy Alfonso",
+        "docx": "/auditoria-tic/documentos/informes/Yossy%20Alfonso.docx",
+        "pdf": "/auditoria-tic/documentos/informes/Yossy%20Alfonso.pdf"
+      }
+    ],
+    "general": {
+      "nombre": "00 Informe General",
+      "docx": "/auditoria-tic/documentos/informes/00_Informe_General.docx",
+      "pdf": "/auditoria-tic/documentos/informes/00_Informe_General.pdf"
+    }
+  },
+  "auditorias": {
+    "docentes": [
+      {
+        "nombre": "Angela Yuden",
+        "docx": "/auditoria-tic/documentos/auditorias/Angela%20Yuden.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Angela%20Yuden.pdf"
+      },
+      {
+        "nombre": "Enyer Guerrero",
+        "docx": "/auditoria-tic/documentos/auditorias/Enyer%20Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Enyer%20Guerrero.pdf"
+      },
+      {
+        "nombre": "Esther Noemi Abreu Bart",
+        "docx": "/auditoria-tic/documentos/auditorias/Esther%20Noemi%20Abreu%20Bart.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Esther%20Noemi%20Abreu%20Bart.pdf"
+      },
+      {
+        "nombre": "Nercy Marisol Jimenez",
+        "docx": "/auditoria-tic/documentos/auditorias/Nercy%20Marisol%20Jimenez.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Nercy%20Marisol%20Jimenez.pdf"
+      },
+      {
+        "nombre": "Noemi Cruz Beras",
+        "docx": "/auditoria-tic/documentos/auditorias/Noemi%20Cruz%20Beras.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Noemi%20Cruz%20Beras.pdf"
+      },
+      {
+        "nombre": "Richard De Castro",
+        "docx": "/auditoria-tic/documentos/auditorias/Richard%20De%20Castro.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Richard%20De%20Castro.pdf"
+      },
+      {
+        "nombre": "Rosangelica Garcia Maldonado",
+        "docx": "/auditoria-tic/documentos/auditorias/Rosangelica%20Garcia%20Maldonado.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Rosangelica%20Garcia%20Maldonado.pdf"
+      },
+      {
+        "nombre": "Santa D.Guerrero",
+        "docx": "/auditoria-tic/documentos/auditorias/Santa%20D.Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Santa%20D.Guerrero.pdf"
+      },
+      {
+        "nombre": "Yefry Frias",
+        "docx": "/auditoria-tic/documentos/auditorias/Yefry%20Frias.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Yefry%20Frias.pdf"
+      },
+      {
+        "nombre": "Yissel Mejia",
+        "docx": "/auditoria-tic/documentos/auditorias/Yissel%20Mejia.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Yissel%20Mejia.pdf"
+      },
+      {
+        "nombre": "Yossy Alfonso",
+        "docx": "/auditoria-tic/documentos/auditorias/Yossy%20Alfonso.docx",
+        "pdf": "/auditoria-tic/documentos/auditorias/Yossy%20Alfonso.pdf"
+      }
+    ],
+    "general": {
+      "nombre": "00 Auditoria General",
+      "docx": "/auditoria-tic/documentos/auditorias/00_Auditoria_General.docx",
+      "pdf": "/auditoria-tic/documentos/auditorias/00_Auditoria_General.pdf"
+    }
+  },
+  "fichas": {
+    "docentes": [
+      {
+        "nombre": "Angela Yuden",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Angela%20Yuden.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Angela%20Yuden.pdf"
+      },
+      {
+        "nombre": "Enyer Guerrero",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Enyer%20Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Enyer%20Guerrero.pdf"
+      },
+      {
+        "nombre": "Esther Noemi Abreu Bart",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Esther%20Noemi%20Abreu%20Bart.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Esther%20Noemi%20Abreu%20Bart.pdf"
+      },
+      {
+        "nombre": "Nercy Marisol Jimenez",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Nercy%20Marisol%20Jimenez.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Nercy%20Marisol%20Jimenez.pdf"
+      },
+      {
+        "nombre": "Noemi Cruz Beras",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Noemi%20Cruz%20Beras.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Noemi%20Cruz%20Beras.pdf"
+      },
+      {
+        "nombre": "Richard De Castro",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Richard%20De%20Castro.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Richard%20De%20Castro.pdf"
+      },
+      {
+        "nombre": "Rosangelica Garcia Maldonado",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Rosangelica%20Garcia%20Maldonado.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Rosangelica%20Garcia%20Maldonado.pdf"
+      },
+      {
+        "nombre": "Santa D.Guerrero",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Santa%20D.Guerrero.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Santa%20D.Guerrero.pdf"
+      },
+      {
+        "nombre": "Yefry Frias",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Yefry%20Frias.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Yefry%20Frias.pdf"
+      },
+      {
+        "nombre": "Yissel Mejia",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Yissel%20Mejia.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Yissel%20Mejia.pdf"
+      },
+      {
+        "nombre": "Yossy Alfonso",
+        "docx": "/auditoria-tic/documentos/fichas/Ficha_Yossy%20Alfonso.docx",
+        "pdf": "/auditoria-tic/documentos/fichas/Ficha_Yossy%20Alfonso.pdf"
+      }
+    ],
+    "completa": {
+      "nombre": "Fichas Docentes Completas",
+      "docx": "/auditoria-tic/documentos/fichas/Fichas_Docentes_Completas.docx",
+      "pdf": "/auditoria-tic/documentos/fichas/Fichas_Docentes_Completas.pdf"
+    }
+  }
+}
