@@ -17,6 +17,33 @@ import type { DocenteDocumento } from '../../types'
 const MANAGER_ROLES = ['admin', 'coordinacion', 'tecnologia']
 const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
 
+const CATEGORIAS = [
+  'General',
+  'Planificación',
+  'Evaluación',
+  'Registro',
+  'Recursos',
+  'Informe de análisis docente',
+  'Auditoría de integración tecnológica',
+  'Ficha de auditoría TIC docente',
+]
+
+interface AnalisisDoc {
+  id: string
+  nombre: string
+  docente: string
+  seccion: string
+  categoria: string
+  nivel: string
+  asignaturas: string[]
+  pdf?: string
+  docx?: string
+  fragmentos?: Array<{ p: number; a: string[]; t: string }>
+}
+
+const normName = (s: string): string =>
+  (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
 const useStyles = makeStyles({
   filters: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' },
   tableWrap: { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', overflow: 'hidden' },
@@ -37,6 +64,16 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const toaster = useToastController()
   const { user, role, subjects, grades, periods, teachers, teacherById } = useApp()
   const docsCol = useCollection<DocenteDocumento>(dataService.getDocenteDocs, dataService.saveDocenteDoc, dataService.deleteDocenteDoc)
+  const [analisisDocs, setAnalisisDocs] = useState<AnalisisDoc[]>([])
+
+  useEffect(() => {
+    let alive = true
+    fetch('/auditoria-tic/documentos-etiquetados.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar'))))
+      .then((data: { documentos?: AnalisisDoc[] }) => { if (alive) setAnalisisDocs(Array.isArray(data?.documentos) ? data.documentos : []) })
+      .catch(() => { /* sin documentos generados */ })
+    return () => { alive = false }
+  }, [])
 
   const isManager = MANAGER_ROLES.includes(role ?? '')
   const allLevelsAccess = ['admin', 'tecnologia'].includes(role ?? '')
@@ -49,6 +86,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const [fCourse, setFCourse] = useState('')
   const [fSubject, setFSubject] = useState('')
   const [fOwner, setFOwner] = useState('')
+  const [fCategoria, setFCategoria] = useState('')
   const [q, setQ] = useState('')
 
   const [open, setOpen] = useState(false)
@@ -58,6 +96,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const [selCourse, setSelCourse] = useState('')
   const [selSubject, setSelSubject] = useState('')
   const [selOwner, setSelOwner] = useState('')
+  const [selCategoria, setSelCategoria] = useState('General')
   const [busy, setBusy] = useState(false)
 
   const years = useMemo(() => {
@@ -78,11 +117,48 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
 
   const subjectsList = useMemo(() => {
     const set = new Set<string>()
-    for (const s of subjects) { if (s.name?.trim()) set.add(s.name.trim()) }
+    for (const s of subjects) { const n = s.name?.trim(); if (n) set.add(n) }
+    for (const a of analisisDocs) for (const s of a.asignaturas ?? []) { const n = s?.trim(); if (n && n !== 'General') set.add(n) }
     return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-  }, [subjects])
+  }, [subjects, analisisDocs])
 
   const teachersList = useMemo(() => teachers.slice().sort((a, b) => a.fullName.localeCompare(b.fullName, 'es')), [teachers])
+
+  const docsAnalisis = useMemo<DocenteDocumento[]>(() => {
+    const tokenize = (s: string) => normName(s).split(' ').filter((t) => t.length > 2)
+    return analisisDocs.map((a) => {
+      const at = tokenize(a.docente)
+      let best: (typeof teachers)[number] | undefined
+      let bestScore = 0
+      if (a.docente && a.docente !== 'General') {
+        for (const t of teachers) {
+          const tt = new Set(tokenize(t.fullName))
+          const score = at.filter((x) => tt.has(x)).length
+          if (score > bestScore) { bestScore = score; best = t }
+        }
+      }
+      const subs = (a.asignaturas ?? []).map((s) => s.trim()).filter(Boolean)
+      const principal = subs.find((s) => s !== 'General') ?? 'General'
+      return {
+        id: a.id,
+        ownerId: best?.id ?? `analisis-${a.id}`,
+        ownerName: best?.fullName ?? a.docente,
+        year: '2026-2027',
+        nivel: a.nivel || 'Secundaria',
+        course: '',
+        subject: principal,
+        categoria: a.categoria,
+        asignaturas: subs.length ? subs : ['General'],
+        origen: 'analisis' as const,
+        fileName: `${a.nombre}.pdf`,
+        ref: '',
+        webUrl: a.pdf ?? a.docx ?? '',
+        mimeType: 'application/pdf',
+        createdAt: '',
+        updatedAt: '',
+      }
+    })
+  }, [analisisDocs, teachers])
 
   const courseLevel = useMemo(() => {
     const m = new Map<string, string>()
@@ -127,26 +203,28 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   }, [teachersList, allLevelsAccess, grades, nivel])
 
   const visibles = useMemo(() => {
-    const base = isManager ? docsCol.items : docsCol.items.filter((d) => d.ownerId === myId)
+    const base = isManager ? [...docsCol.items, ...docsAnalisis] : docsCol.items.filter((d) => d.ownerId === myId)
     return base.filter((d) => {
       const lv = d.nivel || courseLevel.get(d.course) || ''
       return !lv || lv === nivel
     })
-  }, [docsCol.items, isManager, myId, courseLevel, nivel])
+  }, [docsCol.items, docsAnalisis, isManager, myId, courseLevel, nivel])
 
   const filtrados = useMemo(() => {
     const query = q.trim().toLowerCase()
+    const normSubj = (s: string) => s.trim().toLowerCase()
     return visibles
-      .filter((d) => !fYear || d.year === fYear)
-      .filter((d) => !fCourse || d.course === fCourse)
-      .filter((d) => !fSubject || d.subject === fSubject)
+      .filter((d) => !fYear || d.year === fYear || d.origen === 'analisis')
+      .filter((d) => !fCourse || d.course === fCourse || d.origen === 'analisis')
+      .filter((d) => !fSubject || normSubj(d.subject) === normSubj(fSubject) || (d.asignaturas ?? []).some((s) => normSubj(s) === normSubj(fSubject)))
+      .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria)
       .filter((d) => !fOwner || d.ownerId === fOwner)
-      .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject}`.toLowerCase().includes(query))
+      .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject} ${d.categoria ?? ''}`.toLowerCase().includes(query))
       .slice()
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
-  }, [visibles, fYear, fCourse, fSubject, fOwner, q])
+  }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q])
 
-  const canEdit = (d: DocenteDocumento) => isManager || d.ownerId === myId
+  const canEdit = (d: DocenteDocumento) => d.origen !== 'analisis' && (isManager || d.ownerId === myId)
 
   const abrirNuevo = () => {
     setEditing(null)
@@ -155,6 +233,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     setSelCourse('')
     setSelSubject('')
     setSelOwner(isManager ? (teachersForLevel[0]?.id ?? '') : myId)
+    setSelCategoria('General')
     setOpen(true)
   }
 
@@ -166,6 +245,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     setSelCourse(d.course)
     setSelSubject(d.subject)
     setSelOwner(d.ownerId)
+    setSelCategoria(d.categoria ?? 'General')
     setOpen(true)
   }
 
@@ -202,7 +282,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           size = file.size
           mimeType = file.type
         }
-        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, ref, webUrl, fileName, size, mimeType, updatedAt: now })
+        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, categoria: selCategoria || 'General', ref, webUrl, fileName, size, mimeType, updatedAt: now })
         toaster.dispatchToast('Documento actualizado.', { intent: 'success' })
       } else {
         const up = await uploadDocenteFile(docenteFolder(selYear, selCourse, selSubject), file as File)
@@ -214,6 +294,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           nivel: courseLevel.get(selCourse) ?? nivel,
           course: selCourse,
           subject: selSubject,
+          categoria: selCategoria || 'General',
           fileName: (file as File).name,
           ref: up.id,
           webUrl: up.webUrl,
@@ -282,6 +363,10 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           <option value="">Todas las asignaturas</option>
           {subjectsList.map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
+        <Select value={fCategoria} onChange={(_, d) => setFCategoria(d.value)} style={{ minWidth: '210px' }}>
+          <option value="">Todas las categorías</option>
+          {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
         {isManager && (
           <Select value={fOwner} onChange={(_, d) => setFOwner(d.value)} style={{ minWidth: '200px' }}>
             <option value="">Todos los docentes</option>
@@ -303,6 +388,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                 <TableHeaderCell>Año</TableHeaderCell>
                 <TableHeaderCell>Curso</TableHeaderCell>
                 <TableHeaderCell>Asignatura</TableHeaderCell>
+                <TableHeaderCell>Categoría</TableHeaderCell>
                 <TableHeaderCell>Docente</TableHeaderCell>
                 <TableHeaderCell>Actualizado</TableHeaderCell>
                 <TableHeaderCell>Acciones</TableHeaderCell>
@@ -317,8 +403,9 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
                       : d.fileName}
                   </TableCell>
                   <TableCell>{d.year}</TableCell>
-                  <TableCell>{d.course}</TableCell>
-                  <TableCell>{d.subject}</TableCell>
+                  <TableCell>{d.course || '—'}</TableCell>
+                  <TableCell>{d.origen === 'analisis' && (d.asignaturas?.length ?? 0) > 0 ? d.asignaturas!.join(', ') : d.subject}</TableCell>
+                  <TableCell>{d.categoria ?? 'General'}</TableCell>
                   <TableCell>{d.ownerName}</TableCell>
                   <TableCell>{(d.updatedAt || '').slice(0, 10)}</TableCell>
                   <TableCell>
@@ -331,7 +418,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
               ))}
               {filtrados.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={8}>
                     <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay documentos para mostrar. Pulsa «Subir documento» para agregar el primero.</Text>
                   </TableCell>
                 </TableRow>
@@ -345,7 +432,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         open={open}
         onOpenChange={(o) => { if (!o) setOpen(false) }}
         title={editing ? 'Modificar documento' : 'Subir documento'}
-        subtitle="Indica el año educativo, el curso y la asignatura a la que pertenece el documento."
+        subtitle="Indica el año educativo, el curso, la asignatura y la categoría a la que pertenece el documento."
         width={640}
         actions={
           <>
@@ -386,6 +473,11 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
             </Select>
           </FormField>
         </FieldRow>
+        <FormField label="Categoría">
+          <Select value={selCategoria} onChange={(_, d) => setSelCategoria(d.value)}>
+            {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+        </FormField>
         <FormField label={editing ? 'Reemplazar archivo (opcional)' : 'Archivo'} hint="PDF, Word, PowerPoint, Excel o imagen.">
           <input
             ref={fileRef}
