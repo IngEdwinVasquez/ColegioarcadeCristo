@@ -3,7 +3,7 @@ import { Button, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCe
 import { ArrowUploadRegular, DeleteRegular, EditRegular, OpenRegular, SearchRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { ModalForm } from '../../components/shared/ModalForm'
-import { FormField, FieldRow } from '../../components/shared/form'
+import { FormField } from '../../components/shared/form'
 import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
@@ -72,13 +72,6 @@ const useStyles = makeStyles({
   actions: { display: 'flex', gap: '4px', flexWrap: 'wrap' },
   hint: { background: 'linear-gradient(135deg,#EAF3FB,#F6FBFE)', border: '1px solid #CFE5F3', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '12.5px' },
 })
-
-const currentSchoolYear = (): string => {
-  const now = new Date()
-  const y = now.getFullYear()
-  const start = now.getMonth() >= 7 ? y : y - 1
-  return `${start}-${start + 1}`
-}
 
 /** Repositorio de documentos de los docentes (subir, ver, modificar y eliminar). */
 export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Inicial' | 'Primaria' | 'Secundaria' } = {}) {
@@ -263,15 +256,21 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q, courseGrade])
 
   const canEdit = (d: DocenteDocumento) => d.origen !== 'analisis' && (isManager || d.ownerId === myId)
+  const puedeSubir = !!fYear && !!fCourse && !!fSubject && !!fCategoria
+  const docenteActualNombre = teacherById(myId)?.fullName ?? user?.displayName ?? user?.email ?? ''
 
   const abrirNuevo = () => {
+    if (!puedeSubir) {
+      toaster.dispatchToast('Selecciona año educativo, curso, asignatura y categoría para subir un documento.', { intent: 'error' })
+      return
+    }
     setEditing(null)
     setFile(null)
-    setSelYear(years.includes(currentSchoolYear()) ? currentSchoolYear() : (years[0] ?? currentSchoolYear()))
-    setSelCourse('')
-    setSelSubject('')
-    setSelOwner(isManager ? (teachersForLevel[0]?.id ?? '') : myId)
-    setSelCategoria('General')
+    setSelYear(fYear)
+    setSelCourse(fCourse)
+    setSelSubject(fSubject)
+    setSelCategoria(fCategoria)
+    setSelOwner(isManager ? (fOwner || teachersForLevel[0]?.id || '') : myId)
     setOpen(true)
   }
 
@@ -371,7 +370,6 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           <PageHeader
             title="Documentos Docentes"
             subtitle="Repositorio compartido de documentos por nivel, año educativo, curso y asignatura. Cada nivel tiene su pestaña; docentes y coordinadores gestionan su nivel."
-            actions={<Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Subir documento</Button>}
           />
 
           <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as string)} style={{ marginBottom: '10px' }}>
@@ -413,6 +411,24 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         )}
         <Input value={q} onChange={(_, d) => setQ(d.value)} placeholder="Buscar archivo, curso o asignatura…" contentBefore={<SearchRegular />} style={{ minWidth: '260px', flex: 1 }} />
         <Text size={200} style={{ color: 'var(--texto-suave)' }}>{filtrados.length} documento(s)</Text>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        {puedeSubir ? (
+          <>
+            <div>
+              <Text weight="semibold" size={300} block>Subir documento</Text>
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+                {fYear} · {fCourse} · {fSubject} · {fCategoria} · Docente: {isManager ? (fOwner ? (teacherById(fOwner)?.fullName ?? '') : 'seleccionar en el formulario') : docenteActualNombre}
+              </Text>
+            </div>
+            <Button appearance="primary" icon={<ArrowUploadRegular />} onClick={abrirNuevo}>Subir documento</Button>
+          </>
+        ) : (
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+            Selecciona año educativo, curso, asignatura y categoría (ninguno en «Todos/Todas») para habilitar la subida de documentos.
+          </Text>
+        )}
       </div>
 
       {docsCol.loading ? (
@@ -470,7 +486,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         open={open}
         onOpenChange={(o) => { if (!o) setOpen(false) }}
         title={editing ? 'Modificar documento' : 'Subir documento'}
-        subtitle="Indica el año educativo, el curso, la asignatura y la categoría a la que pertenece el documento."
+        subtitle={editing ? 'Datos del documento.' : 'El documento se guardará con el año, curso, asignatura, categoría y docente seleccionados en los filtros.'}
         width={640}
         actions={
           <>
@@ -481,41 +497,19 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           </>
         }
       >
-        <FieldRow>
-          <FormField label="Año educativo" required>
-            <Select value={selYear} onChange={(_, d) => setSelYear(d.value)}>
+        <div style={{ background: '#F3F7FB', border: '1px solid #D7E6F2', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>Datos del documento</Text>
+          <Text weight="semibold">{selYear} · {selCourse} · {selSubject}</Text>
+          <Text size={200}>Categoría: {selCategoria} · Docente: {isManager ? (teacherById(selOwner)?.fullName ?? 'Selecciona el docente dueño') : docenteActualNombre}</Text>
+        </div>
+        {isManager && (
+          <FormField label="Docente dueño" required>
+            <Select value={selOwner} onChange={(_, d) => setSelOwner(d.value)}>
               <option value="">Selecciona…</option>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+              {teachersForLevel.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
             </Select>
           </FormField>
-          {isManager && (
-            <FormField label="Docente dueño" required>
-              <Select value={selOwner} onChange={(_, d) => setSelOwner(d.value)}>
-                <option value="">Selecciona…</option>
-                {teachersForLevel.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
-              </Select>
-            </FormField>
-          )}
-        </FieldRow>
-        <FieldRow>
-          <FormField label="Curso" required>
-            <Select value={selCourse} onChange={(_, d) => setSelCourse(d.value)}>
-              <option value="">Selecciona…</option>
-              {courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-            </Select>
-          </FormField>
-          <FormField label="Asignatura" required>
-            <Select value={selSubject} onChange={(_, d) => setSelSubject(d.value)}>
-              <option value="">Selecciona…</option>
-              {subjectsList.map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
-          </FormField>
-        </FieldRow>
-        <FormField label="Categoría">
-          <Select value={selCategoria} onChange={(_, d) => setSelCategoria(d.value)}>
-            {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
-          </Select>
-        </FormField>
+        )}
         <FormField label={editing ? 'Reemplazar archivo (opcional)' : 'Archivo'} hint="PDF, Word, PowerPoint, Excel o imagen.">
           <input
             ref={fileRef}
