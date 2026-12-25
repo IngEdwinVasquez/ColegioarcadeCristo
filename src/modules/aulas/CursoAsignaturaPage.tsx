@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, Card, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Textarea, useToastController, makeStyles } from '@fluentui/react-components'
+import { Button, Card, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Textarea, Tooltip, useToastController, makeStyles } from '@fluentui/react-components'
 import { AddRegular, DeleteRegular, ImageRegular, ArrowUploadRegular, SaveRegular, BookOpenRegular, SparkleRegular, ArrowDownloadRegular, ArrowRightRegular, EditRegular, ChevronDownRegular, ChevronRightRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { ModalForm } from '../../components/shared/ModalForm'
@@ -12,6 +12,7 @@ import { uploadFile, uploadAndShare, downloadFileAsDataUrl, getFileDownloadUrl, 
 import { extractPdfText } from '../../services/pdf'
 import { htmlToPdfBlob, downloadPlanPdf } from '../../services/planPdf'
 import { aiChat, parseAiJson } from '../../services/ai'
+import { calificarEntregaActividad } from '../../services/activityAi'
 import { createClassModule } from '../../services/teamsEdu'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
@@ -100,6 +101,7 @@ export function CursoAsignaturaPage() {
   const [datosUnidad, setDatosUnidad] = useState<{ unidadId: string; tema: string; descripcion: string } | null>(null)
   const [unidadBusy, setUnidadBusy] = useState(false)
   const [unidadesBusy, setUnidadesBusy] = useState(false)
+  const [corrigiendoAct, setCorrigiendoAct] = useState<string | null>(null)
   const [refDocsBusy, setRefDocsBusy] = useState(false)
   const refDocsInput = useRef<HTMLInputElement>(null)
   const [planForm, setPlanForm] = useState({ periodo: 'Año escolar completo (Períodos I, II, III y IV)', observaciones: '' })
@@ -290,12 +292,12 @@ export function CursoAsignaturaPage() {
     if (!file || !draft || !entregaTarget || !entregaEstudiante) return
     setBusy(true)
     try {
-      const ref = await uploadFile('AulasVirtuales/Entregas', file.name, file)
+      const ref = await uploadAndShare('AulasVirtuales/Entregas', file)
       const entrega: CursoEntrega = {
         id: genId('ent'),
         actividadId: entregaTarget.actividadId,
         studentId: entregaEstudiante,
-        archivos: [{ name: file.name, url: ref.webUrl }],
+        archivos: [{ name: file.name, url: ref.webUrl, ref: ref.id }],
         fecha: new Date().toISOString(),
       }
       setDraft({ ...draft, entregas: [...draft.entregas, entrega] })
@@ -309,12 +311,12 @@ export function CursoAsignaturaPage() {
     if (!file || !draft || !studentId) return
     setBusy(true)
     try {
-      const ref = await uploadFile('AulasVirtuales/Entregas', file.name, file)
+      const ref = await uploadAndShare('AulasVirtuales/Entregas', file)
       const entrega: CursoEntrega = {
         id: genId('ent'),
         actividadId,
         studentId,
-        archivos: [{ name: file.name, url: ref.webUrl }],
+        archivos: [{ name: file.name, url: ref.webUrl, ref: ref.id }],
         fecha: new Date().toISOString(),
       }
       const next = { ...draft, entregas: [...draft.entregas, entrega] }
@@ -492,7 +494,50 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
 
   const setEntregaCal = (id: string, patch: Partial<CursoEntrega>) => draft && setDraft({ ...draft, entregas: draft.entregas.map((e) => (e.id === id ? { ...e, ...patch } : e)) })
 
-  const actividadesTodas = draft ? draft.units.flatMap((u) => u.actividades.map((a) => ({ ...a, unidad: u.titulo }))) : []
+  const corregirActividadIA = async (act: CursoActividad) => {
+    if (!draft || !editable) return
+    const entregas = draft.entregas.filter((e) => e.actividadId === act.id)
+    if (!entregas.length) { toaster.dispatchToast('No hay entregas registradas para esta actividad.', { intent: 'error' }); return }
+    const pendientes = entregas.filter((e) => !String(e.calificacion ?? '').trim())
+    if (!pendientes.length) { toaster.dispatchToast('Todas las entregas de esta actividad ya están calificadas.', { intent: 'success' }); return }
+    setCorrigiendoAct(act.id)
+    let next = draft
+    let ok = 0
+    let errores = 0
+    let ultimoError = ''
+    for (const e of pendientes) {
+      try {
+        const alumno = estudiantesCurso.find((s) => s.id === e.studentId)?.fullName ?? allStudents.find((s) => s.id === e.studentId)?.fullName ?? e.studentId
+        const res = await calificarEntregaActividad(act, e, alumno)
+        next = {
+          ...next,
+          entregas: next.entregas.map((x) => (x.id === e.id ? { ...x, calificacion: String(res.calificacion), comentario: res.comentario || x.comentario } : x)),
+        }
+        setDraft(next)
+        ok++
+      } catch (err) {
+        errores++
+        ultimoError = err instanceof Error ? err.message : 'Error al calificar la entrega.'
+      }
+    }
+    if (ok > 0) {
+      try {
+        const saved = { ...next, updatedAt: new Date().toISOString() }
+        await pagesCol.save(saved)
+        savedRef.current = JSON.stringify({ ...saved, updatedAt: '' })
+        setDraft(saved)
+      } catch (e) {
+        toaster.dispatchToast(graphErrorMessage(e), { intent: 'error' })
+      }
+    }
+    if (ok > 0) {
+      toaster.dispatchToast(`Corrección con IA: ${ok} entrega(s) calificada(s)${errores ? `; ${errores} con error: ${ultimoError}` : ''}.`, { intent: errores ? 'warning' : 'success' })
+    } else {
+      toaster.dispatchToast(`No se pudo calificar ninguna entrega: ${ultimoError}`, { intent: 'error' })
+    }
+    setCorrigiendoAct(null)
+  }
+
   const entregaDe = (actividadId: string, studentId: string) => draft?.entregas.find((e) => e.actividadId === actividadId && e.studentId === studentId)
   const estudiantesVista = filtroEstudiante ? estudiantesCurso.filter((s) => s.id === filtroEstudiante) : estudiantesCurso
 
@@ -511,6 +556,33 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
     navigate(`${aulasPath}?vista=documentos&nivel=${encodeURIComponent(minerdNivel)}&asignatura=${encodeURIComponent(subjectName)}`)
   }
   const teamId = gradeById(gradeId)?.teamId
+
+  const calcularNotaUnidad = (u: CursoUnidad, studentId: string): number | null => {
+    const filas: { nota: number; peso: number | null }[] = []
+    for (const a of u.actividades) {
+      const e = entregaDe(a.id, studentId)
+      const raw = String(e?.calificacion ?? '').replace(',', '.').trim()
+      if (!raw) continue
+      const n = Number(raw)
+      if (!Number.isFinite(n)) continue
+      filas.push({ nota: Math.max(0, Math.min(100, n)), peso: a.peso != null && a.peso > 0 ? a.peso : null })
+    }
+    if (!filas.length) return null
+    const conPeso = filas.filter((f) => f.peso != null)
+    let total = 0
+    if (u.modoCalculo === 'suma') {
+      total = conPeso.length
+        ? filas.reduce((acc, f) => acc + (f.peso != null ? (f.nota / 100) * f.peso : 0), 0)
+        : filas.reduce((acc, f) => acc + f.nota, 0)
+    } else if (conPeso.length) {
+      const sumaPesos = conPeso.reduce((acc, f) => acc + (f.peso ?? 0), 0)
+      const ponderado = filas.reduce((acc, f) => acc + (f.peso != null ? f.nota * f.peso : 0), 0)
+      total = sumaPesos > 0 ? ponderado / sumaPesos : filas.reduce((acc, f) => acc + f.nota, 0) / filas.length
+    } else {
+      total = filas.reduce((acc, f) => acc + f.nota, 0) / filas.length
+    }
+    return Math.round(Math.max(0, Math.min(100, total)) * 100) / 100
+  }
 
   /** Abre el formulario de planificación, precargando la planificación existente si la hay. */
   const abrirPlanClase = () => {
@@ -1006,6 +1078,7 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                   {a.tema && <Text size={200} block><strong>Tema:</strong> {a.tema}</Text>}
                   {a.instrucciones && <Text size={200} block style={{ whiteSpace: 'pre-wrap' }}><strong>Instrucciones:</strong> {a.instrucciones}</Text>}
                   {a.hasta && <Text size={200} block><strong>Entrega hasta:</strong> {a.hasta}</Text>}
+                  {a.peso != null && <Text size={200} block><strong>Peso en la unidad:</strong> {a.peso}%</Text>}
                   {(a.enlace || a.guiaRef) && (
                     <div className={styles.actions} style={{ marginTop: '6px' }}>
                       {a.enlace && <Button size="small" appearance="secondary" icon={<ArrowRightRegular />} onClick={() => window.open(a.enlace, '_blank')}>Abrir enlace de la actividad</Button>}
@@ -1014,6 +1087,19 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                   )}
                   <div className={styles.actions} style={{ marginTop: '6px' }}>
                     {editable && <Button size="small" appearance="secondary" onClick={() => { setEntregaTarget({ unidadId: u.id, actividadId: a.id }); setEntregaEstudiante(estudiantesCurso[0]?.id ?? '') }}>Subir entrega</Button>}
+                    {editable && (
+                      <Tooltip content="Corregir entregas de esta actividad con IA" relationship="label" withArrow>
+                        <Button
+                          size="small"
+                          appearance="secondary"
+                          icon={corrigiendoAct === a.id ? <Spinner size="tiny" /> : <SparkleRegular />}
+                          disabled={corrigiendoAct === a.id}
+                          title="Corregir entregas de esta actividad con IA"
+                          aria-label="Corregir entregas de esta actividad con IA"
+                          onClick={() => void corregirActividadIA(a)}
+                        />
+                      </Tooltip>
+                    )}
                     {editable && <Button size="small" appearance="secondary" icon={<EditRegular />} onClick={() => setNuevaActividad({ unidadId: u.id, act: a })}>Editar actividad</Button>}
                     {editable && <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => setUnidad(u.id, { actividades: u.actividades.filter((x) => x.id !== a.id) })}>Eliminar actividad</Button>}
                     {isStudent && <Button size="small" appearance="primary" icon={busy ? <Spinner size="tiny" /> : <ArrowUploadRegular />} disabled={busy} onClick={() => { setStudentActividad(a.id); studentFileRef.current?.click() }}>Subir y entregar actividad</Button>}
@@ -1062,6 +1148,9 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                   </FormField>
                   <FieldRow>
                     <FormField label="Puntos"><Input value={String(nuevaActividad.act.puntos ?? '')} onChange={(_, d) => setNuevaActividad({ ...nuevaActividad, act: { ...nuevaActividad.act, puntos: Number(d.value) || undefined } })} /></FormField>
+                    <FormField label="Porcentaje de la unidad (%)" hint="Aporte máximo a la calificación de la unidad si obtiene 100.">
+                      <Input type="number" min={0} max={100} value={String(nuevaActividad.act.peso ?? '')} onChange={(_, d) => setNuevaActividad({ ...nuevaActividad, act: { ...nuevaActividad.act, peso: d.value === '' ? undefined : Math.max(0, Math.min(100, Number(d.value) || 0)) } })} />
+                    </FormField>
                     <FormField label="Entrega hasta"><Input type="date" value={nuevaActividad.act.hasta ?? ''} onChange={(_, d) => setNuevaActividad({ ...nuevaActividad, act: { ...nuevaActividad.act, hasta: d.value } })} /></FormField>
                   </FieldRow>
                   <div className={styles.actions}>
@@ -1115,38 +1204,69 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
               {estudiantesCurso.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
             </Select>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Estudiante</TableHeaderCell>
-                  {actividadesTodas.map((a) => <TableHeaderCell key={a.id}>{a.titulo}</TableHeaderCell>)}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {estudiantesVista.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell><Text weight="semibold">{s.fullName}</Text></TableCell>
-                    {actividadesTodas.map((a) => {
-                      const e = entregaDe(a.id, s.id)
+          {draft.units.length === 0 ? (
+            <Text size={200} style={{ color: 'var(--texto-suave)' }}>Agrega una unidad de aprendizaje y sus actividades para ver el registro de calificaciones.</Text>
+          ) : draft.units.map((u) => (
+            <div key={u.id} style={{ marginTop: '14px' }}>
+              <div className={styles.actions} style={{ justifyContent: 'space-between' }}>
+                <div>
+                  <Text weight="semibold" size={300}>{u.titulo}</Text>
+                  <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
+                    Peso total de actividades: {u.actividades.reduce((acc, a) => acc + (a.peso ?? 0), 0)}%
+                  </Text>
+                </div>
+                <Select
+                  value={u.modoCalculo ?? 'promedio'}
+                  onChange={(_, d) => setUnidad(u.id, { modoCalculo: d.value as 'promedio' | 'suma' })}
+                  style={{ maxWidth: '280px' }}
+                >
+                  <option value="promedio">Calificación de la unidad: Promedio</option>
+                  <option value="suma">Calificación de la unidad: Suma</option>
+                </Select>
+              </div>
+              <div style={{ overflowX: 'auto', marginTop: '8px' }}>
+                <Table size="small">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHeaderCell>Estudiante</TableHeaderCell>
+                      {u.actividades.map((a) => <TableHeaderCell key={a.id}>{a.titulo}{a.peso != null ? ` (${a.peso}%)` : ''}</TableHeaderCell>)}
+                      <TableHeaderCell>{u.modoCalculo === 'suma' ? 'Suma de la unidad' : 'Promedio de la unidad'}</TableHeaderCell>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {estudiantesVista.map((s) => {
+                      const notaUnidad = calcularNotaUnidad(u, s.id)
                       return (
-                        <TableCell key={a.id}>
-                          <Input
-                            style={{ width: '90px' }}
-                            value={e?.calificacion ?? ''}
-                            disabled={!editable || !e}
-                            title={e ? 'Calificación' : 'Sin entrega'}
-                            onChange={(_, d) => { if (e) setEntregaCal(e.id, { calificacion: d.value }) }}
-                          />
-                        </TableCell>
+                        <TableRow key={s.id}>
+                          <TableCell><Text weight="semibold">{s.fullName}</Text></TableCell>
+                          {u.actividades.map((a) => {
+                            const e = entregaDe(a.id, s.id)
+                            return (
+                              <TableCell key={a.id}>
+                                <Input
+                                  style={{ width: '90px' }}
+                                  value={e?.calificacion ?? ''}
+                                  disabled={!editable || !e}
+                                  title={e ? 'Calificación' : 'Sin entrega'}
+                                  onChange={(_, d) => { if (e) setEntregaCal(e.id, { calificacion: d.value }) }}
+                                />
+                              </TableCell>
+                            )
+                          })}
+                          <TableCell>
+                            <Text weight="semibold">{notaUnidad == null ? '—' : notaUnidad}</Text>
+                          </TableCell>
+                        </TableRow>
                       )
                     })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <Text size={200} style={{ color: 'var(--texto-suave)' }}>Las columnas son las actividades y cada fila un estudiante. La calificación se edita cuando el estudiante tiene una entrega registrada.</Text>
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ))}
+          <Text size={200} style={{ color: 'var(--texto-suave)' }}>
+            Las columnas son las actividades de cada unidad y cada fila un estudiante. La calificación de la actividad se edita cuando hay entrega registrada; la columna final calcula el promedio o la suma de la unidad según lo elija el profesor, entre 0 y 100.
+          </Text>
         </Card>
       )}
 
