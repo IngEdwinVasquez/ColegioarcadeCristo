@@ -1383,6 +1383,10 @@ export interface DocenteDocumento {
   categoria?: string
   /** Categorías etiquetadas en los fragmentos (incluye categorías MINERD). */
   categorias?: string[]
+  /** Dimensiones de práctica pedagógica etiquetadas: Planificación, Ejecución, Instrumentos, Resultados. */
+  dimensiones?: string[]
+  /** Puntajes por dimensión (0-25) cuando el documento los contiene. */
+  puntajesDimensiones?: { Planificación?: number; Ejecución?: number; Instrumentos?: number; Resultados?: number }
   /** Asignaturas detectadas/etiquetadas en los fragmentos del documento. */
   asignaturas?: string[]
   /** Origen: documento subido por docente o documento generado del análisis de carpetas. */

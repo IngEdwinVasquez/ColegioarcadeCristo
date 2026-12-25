@@ -1,0 +1,333 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Select, Spinner, Text } from '@fluentui/react-components'
+import {
+  ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
+  Tooltip as RTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList,
+} from 'recharts'
+import { useApp } from '../../context/useApp'
+import { dataService } from '../../services/dataService'
+import { DATA_CHANGED_EVENT, useCollection } from '../../hooks/useCollection'
+import { DIMENSIONES, dimensionesDeDocumento } from '../../services/docenteDocsTags'
+import { cursoNombre, gradoDe } from '../../utils/academic'
+import type { DocenteDocumento } from '../../types'
+
+interface AnalisisDoc {
+  id: string
+  nombre: string
+  docente: string
+  categoria: string
+  categorias?: string[]
+  dimensiones?: string[]
+  puntajes?: { Planificación?: number; Ejecución?: number; Instrumentos?: number; Resultados?: number }
+  nivel: string
+  asignaturas: string[]
+  anios?: string[]
+  grados?: number[]
+  gradosTexto?: string
+  pdf?: string
+}
+
+interface DocView {
+  id: string
+  origen: 'docente' | 'analisis'
+  docente: string
+  year: string
+  years: string[]
+  nivel: string
+  course: string
+  grados: number[]
+  subject: string
+  asignaturas: string[]
+  categoria: string
+  categorias: string[]
+  dimensiones: string[]
+  puntajes?: AnalisisDoc['puntajes']
+  fileName: string
+}
+
+const CHART_COLOR = '#0082AD'
+const CHART_GRID = '#D9E6EF'
+const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
+const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
+
+export function PanelDocumentosDocentes() {
+  const { grades } = useApp()
+  const docsCol = useCollection<DocenteDocumento>(dataService.getDocenteDocs)
+  const [analisis, setAnalisis] = useState<AnalisisDoc[]>([])
+  const [cargandoAnalisis, setCargandoAnalisis] = useState(true)
+
+  const [fNivel, setFNivel] = useState('')
+  const [fYear, setFYear] = useState('')
+  const [fCourse, setFCourse] = useState('')
+  const [fSubject, setFSubject] = useState('')
+  const [fCategoria, setFCategoria] = useState('')
+  const [fDocente, setFDocente] = useState('')
+  const [fDimension, setFDimension] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    fetch('/auditoria-tic/documentos-etiquetados.json')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('No se pudo cargar'))))
+      .then((data: { documentos?: AnalisisDoc[] }) => { if (alive) setAnalisis(Array.isArray(data?.documentos) ? data.documentos : []) })
+      .catch(() => { if (alive) setAnalisis([]) })
+      .finally(() => { if (alive) setCargandoAnalisis(false) })
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => {
+    const onChange = () => { void docsCol.refresh() }
+    window.addEventListener(DATA_CHANGED_EVENT, onChange)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onChange)
+  }, [docsCol.refresh])
+
+  const courseGrade = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const g of grades) {
+      const c = cursoNombre(g).trim()
+      if (!c || m.has(c)) continue
+      const n = Number((gradoDe(g).match(/\d+/) ?? [])[0])
+      if (n >= 1 && n <= 6) m.set(c, n)
+    }
+    return m
+  }, [grades])
+
+  const docs = useMemo<DocView[]>(() => {
+    const subidos: DocView[] = docsCol.items.map((d) => {
+      const categoria = d.categoria ?? 'General'
+      const categorias = [...new Set([categoria, ...(d.categorias ?? [])])]
+      return {
+        id: d.id,
+        origen: 'docente',
+        docente: d.ownerName || d.ownerId,
+        year: d.year,
+        years: [d.year],
+        nivel: d.nivel || 'Secundaria',
+        course: d.course,
+        grados: d.grados ?? [],
+        subject: d.subject || 'General',
+        asignaturas: d.asignaturas?.length ? d.asignaturas : [d.subject || 'General'],
+        categoria,
+        categorias,
+        dimensiones: dimensionesDeDocumento(d),
+        fileName: d.fileName,
+      }
+    })
+    const generados: DocView[] = analisis.map((a) => {
+      const categoria = a.categoria
+      const categorias = [...new Set([categoria, ...(a.categorias ?? [])])]
+      const subs = (a.asignaturas ?? []).map((s) => s.trim()).filter(Boolean)
+      return {
+        id: a.id,
+        origen: 'analisis',
+        docente: a.docente === 'General' ? 'General' : a.docente,
+        year: a.anios?.[1] ?? a.anios?.[0] ?? '2026-2027',
+        years: a.anios?.length ? a.anios : ['2026-2027'],
+        nivel: a.nivel || 'Secundaria',
+        course: a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : '',
+        grados: a.grados ?? [],
+        subject: subs.find((s) => s !== 'General') ?? 'General',
+        asignaturas: subs.length ? subs : ['General'],
+        categoria,
+        categorias,
+        dimensiones: a.dimensiones ?? [],
+        puntajes: a.puntajes,
+        fileName: `${a.nombre}.pdf`,
+      }
+    })
+    return [...subidos, ...generados]
+  }, [docsCol.items, analisis])
+
+  const opciones = useMemo(() => {
+    const levels = new Set<string>()
+    const years = new Set<string>()
+    const courses = new Set<string>()
+    const subjects = new Set<string>()
+    const cats = new Set<string>()
+    const teachers = new Set<string>()
+    for (const d of docs) {
+      if (d.nivel) levels.add(d.nivel)
+      for (const y of d.years) if (y) years.add(y)
+      if (d.course) courses.add(d.course)
+      for (const s of d.asignaturas) if (s) subjects.add(s)
+      for (const c of d.categorias) if (c) cats.add(c)
+      if (d.docente && d.docente !== 'General') teachers.add(d.docente)
+    }
+    for (const c of courseGrade.keys()) courses.add(c)
+    return {
+      levels: [...levels].sort((a, b) => a.localeCompare(b, 'es')),
+      years: [...years].sort(),
+      courses: [...courses].sort((a, b) => a.localeCompare(b, 'es')),
+      subjects: [...subjects].sort((a, b) => a.localeCompare(b, 'es')),
+      categories: [...cats].sort((a, b) => a.localeCompare(b, 'es')),
+      teachers: [...teachers].sort((a, b) => a.localeCompare(b, 'es')),
+    }
+  }, [docs, courseGrade])
+
+  const filtrados = useMemo(() => {
+    const norm = (s: string) => s.trim().toLowerCase()
+    const selectedGrade = fCourse ? courseGrade.get(fCourse) : undefined
+    return docs.filter((d) => {
+      if (fNivel && d.nivel !== fNivel) return false
+      if (fYear && !d.years.includes(fYear) && d.year !== fYear) return false
+      if (fCourse) {
+        const byCourse = d.course === fCourse
+        const byGrade = d.origen === 'analisis' && selectedGrade != null && d.grados.includes(selectedGrade)
+        if (!byCourse && !byGrade) return false
+      }
+      if (fSubject && !d.asignaturas.some((s) => norm(s) === norm(fSubject)) && norm(d.subject) !== norm(fSubject)) return false
+      if (fCategoria && !d.categorias.some((c) => norm(c) === norm(fCategoria))) return false
+      if (fDocente && d.docente !== fDocente) return false
+      if (fDimension && !d.dimensiones.includes(fDimension)) return false
+      return true
+    })
+  }, [docs, fNivel, fYear, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade])
+
+  const radarData = useMemo(() => {
+    return DIMENSIONES.map((dim) => {
+      const conPuntaje = filtrados.filter((d) => d.origen === 'analisis' && d.puntajes && typeof d.puntajes[dim] === 'number')
+      const base = conPuntaje.length
+        ? conPuntaje.reduce((acc, d) => acc + (d.puntajes?.[dim] ?? 0), 0) / conPuntaje.length
+        : null
+      const subidosEvidencia = filtrados.filter((d) => d.origen === 'docente' && d.dimensiones.includes(dim)).length
+      const documentosEvidencia = filtrados.filter((d) => d.dimensiones.includes(dim)).length
+      let puntaje = 0
+      if (base != null) puntaje = Math.min(25, base + subidosEvidencia * 1.5)
+      else puntaje = Math.min(25, documentosEvidencia * 5)
+      return {
+        dimension: dim,
+        puntaje: Math.round(puntaje * 10) / 10,
+        documentos: documentosEvidencia,
+      }
+    })
+  }, [filtrados])
+
+  const porDocente = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of filtrados) map.set(d.docente, (map.get(d.docente) ?? 0) + 1)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+  }, [filtrados])
+
+  const porCategoria = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of filtrados) for (const c of d.categorias) map.set(c, (map.get(c) ?? 0) + 1)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+  }, [filtrados])
+
+  const porAsignatura = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const d of filtrados) for (const s of d.asignaturas) map.set(s, (map.get(s) ?? 0) + 1)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+  }, [filtrados])
+
+  const docentesUnicos = new Set(filtrados.map((d) => d.docente).filter((n) => n !== 'General')).size
+  const categoriasUnicas = new Set(filtrados.flatMap((d) => d.categorias)).size
+
+  if (docsCol.loading || cargandoAnalisis) return <Spinner label="Cargando información de Documentos Docentes…" />
+
+  return (
+    <div>
+      <div style={filtersRow}>
+        <Select value={fNivel} onChange={(_, d) => setFNivel(d.value)} style={{ minWidth: '150px' }}>
+          <option value="">Todos los niveles</option>
+          {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '150px' }}>
+          <option value="">Todos los años</option>
+          {opciones.years.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
+          <option value="">Todos los cursos</option>
+          {opciones.courses.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fSubject} onChange={(_, d) => setFSubject(d.value)} style={{ minWidth: '190px' }}>
+          <option value="">Todas las asignaturas</option>
+          {opciones.subjects.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fCategoria} onChange={(_, d) => setFCategoria(d.value)} style={{ minWidth: '220px' }}>
+          <option value="">Todas las categorías</option>
+          {opciones.categories.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fDocente} onChange={(_, d) => setFDocente(d.value)} style={{ minWidth: '200px' }}>
+          <option value="">Todos los docentes</option>
+          {opciones.teachers.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fDimension} onChange={(_, d) => setFDimension(d.value)} style={{ minWidth: '190px' }}>
+          <option value="">Todas las dimensiones</option>
+          {DIMENSIONES.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Documentos</Text><Text weight="semibold" size={600} block>{filtrados.length}</Text></div>
+        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Docentes</Text><Text weight="semibold" size={600} block>{docentesUnicos}</Text></div>
+        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Categorías etiquetadas</Text><Text weight="semibold" size={600} block>{categoriasUnicas}</Text></div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Dimensiones</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>D1 Planificación · D2 Ejecución · D3 Instrumentos · D4 Resultados (cada una sobre 25)</Text>
+          <ResponsiveContainer width="100%" height={320}>
+            <RadarChart data={radarData} outerRadius="72%">
+              <PolarGrid stroke={CHART_GRID} />
+              <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 12, fill: '#1F2937' }} />
+              <PolarRadiusAxis angle={90} domain={[0, 25]} tickCount={6} tick={{ fontSize: 10, fill: '#64748B' }} />
+              <Radar name="Puntaje" dataKey="puntaje" stroke={CHART_COLOR} fill={CHART_COLOR} fillOpacity={0.25} strokeWidth={2} />
+              <RTooltip />
+            </RadarChart>
+          </ResponsiveContainer>
+          <Text size={200} block style={{ color: 'var(--texto-suave)' }}>
+            {radarData.map((r) => `${r.dimension}: ${r.puntaje}/25`).join(' · ')}
+          </Text>
+        </div>
+
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Documentos por docente</Text>
+          <ResponsiveContainer width="100%" height={Math.max(300, porDocente.length * 26)}>
+            <BarChart data={porDocente} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+              <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 11 }} />
+              <RTooltip />
+              <Bar dataKey="value" fill={CHART_COLOR} radius={[0, 4, 4, 0]}>
+                <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Documentos por categoría</Text>
+          <ResponsiveContainer width="100%" height={Math.max(260, porCategoria.length * 24)}>
+            <BarChart data={porCategoria} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+              <YAxis type="category" dataKey="name" width={210} tick={{ fontSize: 11 }} />
+              <RTooltip />
+              <Bar dataKey="value" fill="#0E7C86" radius={[0, 4, 4, 0]}>
+                <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Documentos por asignatura</Text>
+          <ResponsiveContainer width="100%" height={Math.max(260, porAsignatura.length * 24)}>
+            <BarChart data={porAsignatura} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+              <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 11 }} />
+              <RTooltip />
+              <Bar dataKey="value" fill="#7C3AED" radius={[0, 4, 4, 0]}>
+                <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  )
+}
