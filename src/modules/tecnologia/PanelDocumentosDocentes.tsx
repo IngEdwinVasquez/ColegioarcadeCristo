@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Select, Spinner, Text } from '@fluentui/react-components'
+import { Button, Select, Spinner, Text } from '@fluentui/react-components'
+import { SearchRegular } from '@fluentui/react-icons'
+import { ModalForm } from '../../components/shared/ModalForm'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   Tooltip as RTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, Legend,
@@ -30,7 +32,10 @@ interface AnalisisDoc {
   grados?: number[]
   gradosTexto?: string
   pdf?: string
-  fragmentos?: Array<{ t: string }>
+  docx?: string
+  createdAt?: string
+  updatedAt?: string
+  fragmentos?: Array<{ p?: number; a?: string[]; t: string }>
 }
 
 interface DocView {
@@ -49,6 +54,8 @@ interface DocView {
   dimensiones: string[]
   puntajes?: AnalisisDoc['puntajes']
   fileName: string
+  webUrl?: string
+  fragmentos?: Array<{ p?: number; t: string }>
   createdAt?: string
   updatedAt?: string
   tecnologia: TecnologiaTIC
@@ -89,6 +96,13 @@ function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: stri
   const y = d.year || d.years?.[0] || 'Sin fecha'
   return { key: `Y:${y}`, label: `Sin fecha (${y})`, orden: 900000 }
 }
+
+function fechaFuente(valor?: string): string {
+  if (!valor) return 'Sin fecha registrada'
+  const d = new Date(valor)
+  if (Number.isNaN(d.getTime())) return valor
+  return d.toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })
+}
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
 const tableCell = { padding: '8px 10px', borderBottom: '1px solid var(--borde)' } as const
@@ -111,6 +125,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const [fMomento, setFMomento] = useState('')
   const [fIA, setFIA] = useState('')
   const [detalleDocente, setDetalleDocente] = useState('')
+  const [fuenteModal, setFuenteModal] = useState<{ titulo: string; descripcion?: string; docs: DocView[] } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -184,6 +199,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         categorias,
         dimensiones: dimensionesDeDocumento(d),
         fileName: d.fileName,
+        webUrl: d.webUrl,
         createdAt: d.createdAt,
         updatedAt: d.updatedAt,
         tecnologia: etiquetarTecnologia(d),
@@ -228,6 +244,10 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         dimensiones: a.dimensiones ?? [],
         puntajes: a.puntajes,
         fileName,
+        webUrl: a.pdf ?? a.docx ?? '',
+        fragmentos: (a.fragmentos ?? []).map((f) => ({ p: f.p, t: f.t })),
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
         tecnologia,
       }
     })
@@ -558,8 +578,55 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     { label: 'Cursos / asignaturas', value: `${cursosUnicos} / ${asignaturasUnicas}`, sub: 'atendidos' },
     { label: 'Categorías etiquetadas', value: String(categoriasUnicas), sub: 'categorías' },
   ]
+  const botonFuentes = (titulo: string, docsFuente: DocView[], descripcion?: string) => (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '4px' }}>
+      <Button size="small" appearance="subtle" icon={<SearchRegular />} onClick={() => setFuenteModal({ titulo, docs: docsFuente, descripcion })}>
+        Ver fuentes
+      </Button>
+    </div>
+  )
+  const fragmentosFuente = useMemo(() => {
+    if (!fuenteModal) return []
+    const out: Array<{ key: string; doc: DocView; ubicacion: string; carpeta: string; fecha: string; texto: string; etiquetas: string }> = []
+    for (const d of fuenteModal.docs) {
+      const carpeta = `Documentos Docentes / ${d.year || '—'} / ${d.course || 'Sin curso'} / ${d.subject || 'Sin asignatura'}`
+      const etiquetas = [
+        `Docente: ${d.docente || '—'}`,
+        `Nivel: ${d.nivel || '—'}`,
+        `Curso: ${d.course || '—'}`,
+        `Asignatura: ${(d.asignaturas?.length ? d.asignaturas : [d.subject]).filter(Boolean).join(', ') || '—'}`,
+        `Categoría: ${d.categoria || '—'}`,
+        `Dimensiones: ${DIMENSIONES.filter((dim) => d.dimensiones.includes(dim)).join(', ') || '—'}`,
+      ].join(' · ')
+      const fecha = `Creado: ${fechaFuente(d.createdAt)} · Modificado: ${fechaFuente(d.updatedAt)}`
+      if (d.origen === 'analisis' && d.fragmentos?.length) {
+        d.fragmentos.forEach((f, i) => {
+          out.push({
+            key: `${d.id}-f-${i}`,
+            doc: d,
+            ubicacion: f.p != null ? `Página ${f.p} · ${d.fileName}` : `Fragmento ${i + 1} · ${d.fileName}`,
+            carpeta,
+            fecha,
+            texto: f.t,
+            etiquetas,
+          })
+        })
+      } else {
+        out.push({
+          key: `${d.id}-doc`,
+          doc: d,
+          ubicacion: `Archivo completo · ${d.fileName}`,
+          carpeta,
+          fecha,
+          texto: `Archivo: ${d.fileName}. Momento: ${d.tecnologia.momento}. Herramientas: ${d.tecnologia.herramientas.map((h) => `${h.nombre} (${h.uso})`).join(', ') || '—'}. Recursos y actividades: ${d.tecnologia.recursosActividades.join(', ') || '—'}. Evidencias: ${d.tecnologia.evidencias.join(', ') || '—'}.`,
+          etiquetas,
+        })
+      }
+    }
+    return out
+  }, [fuenteModal])
 
-  if (docsCol.loading || cargandoAnalisis) return <Spinner label="Cargando información de Documentos Docentes…" />
+  if (docsCol.loading || cargandoAnalisis) return <Spinner label="Cargando información de Documentos Docentes." />
 
   return (
     <div>
@@ -670,6 +737,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Momento pedagógico', filtrados, 'Documentos y fragmentos usados para calcular la distribución por momento pedagógico.')}
           <Text weight="semibold" size={400} block>Momento pedagógico</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos que evidencian uso de tecnología en la planificación, en la ejecución o en ambas.</Text>
           {momentoData.length ? (
@@ -688,6 +756,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </div>
 
         <div style={chartBox}>
+          {botonFuentes('Uso de inteligencia artificial', filtrados.filter((d) => d.tecnologia.usaIA), 'Documentos y fragmentos etiquetados con uso de inteligencia artificial, modelos y agentes.')}
           <Text weight="semibold" size={400} block>Uso de inteligencia artificial</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Modelos y agentes inteligentes identificados en los documentos ({docsConIA} documento(s) con IA).</Text>
           {iaData.length ? (
@@ -708,6 +777,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Herramientas y sitios usados', filtrados.filter((d) => d.tecnologia.herramientas.length > 0), 'Documentos y fragmentos etiquetados con herramientas o sitios y su tipo de uso.')}
           <Text weight="semibold" size={400} block>Herramientas y sitios usados</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Herramientas o sitios identificados y cómo se usaron: creado, editado, configurado o usado existente.</Text>
           {herramientasTicData.length ? (
@@ -725,6 +795,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </div>
 
         <div style={chartBox}>
+          {botonFuentes('Recursos físicos y virtuales', filtrados.filter((d) => d.tecnologia.recursosFisicos.length > 0 || d.tecnologia.recursosVirtuales.length > 0), 'Documentos y fragmentos etiquetados con recursos físicos o virtuales.')}
           <Text weight="semibold" size={400} block>Recursos físicos y virtuales</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Recursos físicos y virtuales detectados en los documentos etiquetados.</Text>
           {recursosTicData.length ? (
@@ -745,6 +816,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Recursos y actividades identificadas', filtrados.filter((d) => d.tecnologia.recursosActividades.length > 0), 'Documentos y fragmentos usados para identificar recursos y actividades.')}
           <Text weight="semibold" size={400} block>Recursos y actividades identificadas</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Actividades y recursos pedagógicos detectados en los documentos.</Text>
           {actividadesTicData.length ? (
@@ -763,6 +835,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </div>
 
         <div style={chartBox}>
+          {botonFuentes('Evidencias de implementación', filtrados.filter((d) => d.tecnologia.evidencias.length > 0), 'Documentos y fragmentos etiquetados con evidencias de implementación.')}
           <Text weight="semibold" size={400} block>Evidencias de implementación</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Evidencias identificadas de cómo se pusieron en práctica las tecnologías.</Text>
           {evidenciasTicData.length ? (
@@ -783,6 +856,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Dimensiones', filtrados.filter((d) => d.dimensiones.length > 0), 'Documentos y fragmentos usados para calcular los puntajes de las dimensiones.')}
           <Text weight="semibold" size={400} block>Dimensiones</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>D1 Planificación · D2 Ejecución · D3 Instrumentos · D4 Resultados (cada una sobre 25)</Text>
           <ResponsiveContainer width="100%" height={320}>
@@ -800,6 +874,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </div>
 
         <div style={chartBox}>
+          {botonFuentes('Documentos por docente', filtrados, 'Documentos y fragmentos usados para calcular la cantidad de documentos por docente.')}
           <Text weight="semibold" size={400} block>Documentos por docente</Text>
           <ResponsiveContainer width="100%" height={Math.max(300, porDocente.length * 26)}>
             <BarChart data={porDocente} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
@@ -817,6 +892,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Ranking por docente', filtrados.filter((d) => d.docente !== 'General'), 'Documentos y fragmentos usados para calcular el puntaje y ranking por docente.')}
           <Text weight="semibold" size={400} block>Ranking por docente</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Puntaje total de auditoría /100 (documentos del filtro cuando no hay puntaje)</Text>
           {rankingData.length ? (
@@ -834,6 +910,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
         </div>
         <div style={chartBox}>
+          {botonFuentes('Cobertura por curso / asignatura', filtrados, 'Documentos y fragmentos usados para calcular la cobertura por curso y asignatura.')}
           <Text weight="semibold" size={400} block>Cobertura por curso / asignatura</Text>
           <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos por curso y asignatura, agrupados por dimensión</Text>
           {coverageData.length ? (
@@ -852,6 +929,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       </div>
 
       <div style={{ ...chartBox, marginBottom: '14px' }}>
+        {botonFuentes('Evolución por mes', filtrados, 'Documentos y fragmentos usados para calcular la evolución por mes.')}
         <Text weight="semibold" size={400} block>Evolución por mes</Text>
         <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
           Cantidad de documentos de Documentos Docentes por mes de subida o actualización. Cada documento se cuenta una vez; los documentos del análisis integrado sin fecha individual se agrupan como «Sin fecha (año escolar)».
@@ -878,6 +956,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px' }}>
         <div style={chartBox}>
+          {botonFuentes('Documentos por categoría', filtrados, 'Documentos y fragmentos usados para calcular la distribución por categoría.')}
           <Text weight="semibold" size={400} block>Documentos por categoría</Text>
           <ResponsiveContainer width="100%" height={Math.max(260, porCategoria.length * 24)}>
             <BarChart data={porCategoria} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
@@ -893,6 +972,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         </div>
 
         <div style={chartBox}>
+          {botonFuentes('Documentos por asignatura', filtrados, 'Documentos y fragmentos usados para calcular la distribución por asignatura.')}
           <Text weight="semibold" size={400} block>Documentos por asignatura</Text>
           <ResponsiveContainer width="100%" height={Math.max(260, porAsignatura.length * 24)}>
             <BarChart data={porAsignatura} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
@@ -909,6 +989,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       </div>
 
       <div style={{ ...chartBox, marginBottom: '14px' }}>
+        {botonFuentes('Distribución por tipo', filtrados, 'Documentos y fragmentos usados para calcular la distribución por tipo/categoría.')}
         <Text weight="semibold" size={400} block>Distribución por tipo</Text>
         <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos por categoría / tipo de evidencia</Text>
         {porCategoria.length ? (
@@ -992,6 +1073,39 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           </div>
         </div>
       )}
+
+      <ModalForm
+        open={!!fuenteModal}
+        onOpenChange={(o) => { if (!o) setFuenteModal(null) }}
+        title={fuenteModal?.titulo ? `Fuentes: ${fuenteModal.titulo}` : 'Fuentes'}
+        subtitle={fuenteModal ? `${fuenteModal.descripcion ?? ''} ${fuenteModal.docs.length} documento(s), ${fragmentosFuente.length} fragmento(s).` : ''}
+        width={920}
+        actions={<Button appearance="primary" onClick={() => setFuenteModal(null)}>Cerrar</Button>}
+      >
+        {fuenteModal && (
+          <div style={{ maxHeight: '65vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {fragmentosFuente.length === 0 && (
+              <Text size={200} style={{ color: 'var(--texto-suave)' }}>No hay fragmentos etiquetados para los filtros seleccionados.</Text>
+            )}
+            {fragmentosFuente.map((f, idx) => (
+              <div key={f.key} style={{ border: '1px solid var(--borde)', borderRadius: '10px', padding: '10px 12px', background: 'var(--superficie)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Text weight="semibold" size={200}>Fragmento #{idx + 1} · {f.ubicacion}</Text>
+                  {f.doc.webUrl && (
+                    <Button size="small" appearance="secondary" as="a" href={f.doc.webUrl} target="_blank" rel="noopener noreferrer">
+                      Abrir documento
+                    </Button>
+                  )}
+                </div>
+                <Text size={100} block style={{ color: 'var(--texto-suave)', marginTop: '2px' }}>{f.carpeta}</Text>
+                <Text size={100} block style={{ color: 'var(--texto-suave)' }}>{f.fecha}</Text>
+                <Text size={100} block style={{ color: 'var(--texto-suave)', marginBottom: '6px' }}>{f.etiquetas}</Text>
+                <Text size={200} block style={{ whiteSpace: 'pre-wrap' }}>{f.texto}</Text>
+              </div>
+            ))}
+          </div>
+        )}
+      </ModalForm>
     </div>
   )
 }
