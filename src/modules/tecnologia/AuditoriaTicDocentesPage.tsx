@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Spinner, Tab, TabList, Text } from '@fluentui/react-components'
 import { ArrowSyncRegular, DocumentPdfRegular, OpenRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
+import { PanelDocumentosDocentes } from './PanelDocumentosDocentes'
 
 const DASHBOARDS = {
   Inicial: '/auditoria-tic/Dashboard_Auditoria_TIC_Inicial.html',
@@ -10,7 +11,7 @@ const DASHBOARDS = {
 } as const
 
 type Nivel = keyof typeof DASHBOARDS
-type Vista = 'panel' | 'documentos'
+type Vista = 'panel' | 'documentos' | 'graficos'
 
 const SUBTITLES: Record<Nivel, string> = {
   Inicial: 'Trabajo de los docentes de Inicial por curso: puntajes, dimensiones, evolución mensual y cobertura por área. Datos al día de hoy.',
@@ -61,7 +62,7 @@ function DocRow({ item, destacado }: { item: DocItem; destacado?: boolean }) {
 export function AuditoriaTicDocentesPage() {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [nivel, setNivel] = useState<Nivel>('Secundaria')
-  const [vista, setVista] = useState<Vista>('panel')
+  const [vista, setVista] = useState<Vista>('graficos')
   const [docs, setDocs] = useState<DocsManifest | null>(null)
   const [docsError, setDocsError] = useState(false)
   const url = DASHBOARDS[nivel]
@@ -91,9 +92,11 @@ export function AuditoriaTicDocentesPage() {
     <div>
       <PageHeader
         title="Auditoría TIC Docentes"
-        subtitle={vista === 'documentos'
-          ? 'Documentos creados a partir del análisis de la carpeta compartida de los coordinadores, donde cada docente tiene su carpeta con los documentos de enseñanza.'
-          : SUBTITLES[nivel]}
+        subtitle={vista === 'graficos'
+          ? 'Información real de los documentos en Documentos Docentes: dimensiones de la práctica pedagógica (Planificación, Ejecución, Instrumentos y Resultados), docentes, categorías, asignaturas, cursos y años.'
+          : vista === 'documentos'
+            ? 'Documentos creados a partir del análisis de la carpeta compartida de los coordinadores, donde cada docente tiene su carpeta con los documentos de enseñanza.'
+            : SUBTITLES[nivel]}
         actions={vista === 'panel' ? (
           <>
             <Button appearance="secondary" icon={<ArrowSyncRegular />} onClick={abrirReanalisis}>Re-analizar carpeta</Button>
@@ -102,11 +105,14 @@ export function AuditoriaTicDocentesPage() {
         ) : undefined}
       />
       <TabList selectedValue={vista} onTabSelect={(_, d) => setVista(d.value as Vista)} style={{ marginBottom: '12px' }}>
+        <Tab value="graficos">Gráficos Documentos Docentes</Tab>
         <Tab value="panel">Panel de auditoría</Tab>
         <Tab value="documentos">Documentos generados</Tab>
       </TabList>
 
-      {vista === 'panel' ? (
+      {vista === 'graficos' ? (
+        <PanelDocumentosDocentes />
+      ) : vista === 'panel' ? (
         <>
           <TabList selectedValue={nivel} onTabSelect={(_, d) => setNivel(d.value as Nivel)} style={{ marginBottom: '12px' }}>
             <Tab value="Inicial">Inicial</Tab>

@@ -8,6 +8,7 @@ import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile, docenteFolder } from '../../services/docenteDocs'
+import { dimensionesDeCategoria } from '../../services/docenteDocsTags'
 import { graphErrorMessage } from '../../services/graph'
 import { cursoNombre, gradoDe, nivelShort } from '../../utils/academic'
 import { useCoordinationLevel } from '../coordinacion/useCoordinationLevel'
@@ -53,6 +54,8 @@ interface AnalisisDoc {
   seccion: string
   categoria: string
   categorias?: string[]
+  dimensiones?: string[]
+  puntajes?: { Planificación?: number; Ejecución?: number; Instrumentos?: number; Resultados?: number }
   nivel: string
   asignaturas: string[]
   anios?: string[]
@@ -167,6 +170,8 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         subject: principal,
         categoria: a.categoria,
         categorias: a.categorias ?? [],
+        dimensiones: a.dimensiones ?? [],
+        puntajesDimensiones: a.puntajes ?? {},
         asignaturas: subs.length ? subs : ['General'],
         origen: 'analisis' as const,
         fileName: `${a.nombre}.pdf`,
@@ -319,7 +324,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           size = file.size
           mimeType = file.type
         }
-        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, categoria: selCategoria || 'General', ref, webUrl, fileName, size, mimeType, updatedAt: now })
+        await docsCol.save({ ...editing, ownerId, ownerName, year: selYear, nivel: courseLevel.get(selCourse) ?? nivel, course: selCourse, subject: selSubject, categoria: selCategoria || 'General', dimensiones: dimensionesDeCategoria(selCategoria || 'General'), ref, webUrl, fileName, size, mimeType, updatedAt: now })
         toaster.dispatchToast('Documento actualizado.', { intent: 'success' })
       } else {
         const up = await uploadDocenteFile(docenteFolder(selYear, selCourse, selSubject), file as File)
@@ -332,6 +337,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
           course: selCourse,
           subject: selSubject,
           categoria: selCategoria || 'General',
+          dimensiones: dimensionesDeCategoria(selCategoria || 'General'),
           fileName: (file as File).name,
           ref: up.id,
           webUrl: up.webUrl,
