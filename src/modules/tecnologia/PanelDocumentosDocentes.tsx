@@ -81,12 +81,6 @@ const USO_COLORS: Record<string, string> = {
   'No especificado': '#94A3B8',
 }
 const MOMENTOS_ORDEN = ['Planificación', 'Ejecución', 'Planificación y Ejecución', 'No especificado'] as const
-const MOMENTO_COLORS: Record<string, string> = {
-  Planificación: '#0A1F2B',
-  Ejecución: '#0095C8',
-  'Planificación y Ejecución': '#6A4C93',
-  'No especificado': '#94A3B8',
-}
 const LEYENDA_SIGLAS = [
   { sigla: 'TIC', significado: 'Tecnologías de la Información y la Comunicación.' },
   { sigla: 'IA', significado: 'Inteligencia Artificial.' },
@@ -122,6 +116,24 @@ function fechaFuente(valor?: string): string {
   const d = new Date(valor)
   if (Number.isNaN(d.getTime())) return valor
   return d.toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+const normTxt = (s: string): string =>
+  (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+function esDocumentoPlanificacion(d: DocView): boolean {
+  const t = normTxt(`${d.categoria ?? ''} ${d.fileName}`)
+  return /planificaci|guia didactica|unidad de aprendizaje|secuencia didactica|programacion de aula/.test(t)
+}
+
+function esInformeEjecucion(d: DocView): boolean {
+  const t = normTxt(`${d.categoria ?? ''} ${d.fileName}`)
+  return /informe|auditor|ficha|registro de clase|analisis docente|ejecuci|practica docente|implementaci/.test(t)
+}
+
+function usoTecnologiaDocumento(d: DocView): boolean {
+  if (d.tecnologia.herramientas.length > 0 || d.tecnologia.recursosVirtuales.length > 0 || d.tecnologia.recursosFisicos.length > 0 || d.tecnologia.usaIA) return true
+  return /tic|tecnolog|libro abierto|recurso digital/.test(normTxt(`${d.categoria ?? ''} ${d.fileName}`))
 }
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
@@ -514,11 +526,26 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const detalle = detalleDocente ? docenteRows.find((r) => r.name === detalleDocente) : undefined
   const docsDelDetalle = detalleDocente ? filtrados.filter((d) => d.docente === detalleDocente) : []
 
-  const momentoData = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const d of filtrados) counts.set(d.tecnologia.momento, (counts.get(d.tecnologia.momento) ?? 0) + 1)
-    return MOMENTOS_ORDEN.map((name) => ({ name, value: counts.get(name) ?? 0 })).filter((x) => x.value > 0)
-  }, [filtrados])
+  const comparativaData = useMemo(() => [
+    {
+      name: 'Planificaciones',
+      value: filtrados.filter(esDocumentoPlanificacion).length,
+      color: '#0A1F2B',
+      detalle: 'Documentos de planificación o guías de planificación.',
+    },
+    {
+      name: 'Informes de ejecución en clases',
+      value: filtrados.filter(esInformeEjecucion).length,
+      color: '#0095C8',
+      detalle: 'Informes, auditorías, fichas o registros de ejecución y práctica docente.',
+    },
+    {
+      name: 'Uso de tecnologías',
+      value: filtrados.filter(usoTecnologiaDocumento).length,
+      color: '#1E8E3E',
+      detalle: 'Documentos con herramientas, recursos virtuales o físicos, o inteligencia artificial.',
+    },
+  ], [filtrados])
 
   const docsConHerramientas = filtrados.filter((d) => d.tecnologia.herramientas.length > 0).length
   const docsConIA = filtrados.filter((d) => d.tecnologia.usaIA).length
@@ -869,40 +896,37 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
         <div style={chartBox}>
-          {botonFuentes('Momento pedagógico', filtrados, 'Documentos y fragmentos usados para calcular la distribución por momento pedagógico.')}
-          <Text weight="semibold" size={400} block>Momento pedagógico</Text>
-          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Uso de tecnología evidenciado en la planificación, en la ejecución de clases o en ambas.</Text>
-          {momentoData.length ? (
-            <>
-              <div style={{ position: 'relative' }}>
-                <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
-                    <Pie data={momentoData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={98} paddingAngle={2}>
-                      {momentoData.map((m) => <Cell key={m.name} fill={MOMENTO_COLORS[m.name] ?? '#94A3B8'} />)}
-                    </Pie>
-                    <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
-                  <Text weight="semibold" size={600} block>{filtrados.length}</Text>
-                  <Text size={100} block style={{ color: 'var(--texto-suave)' }}>documentos</Text>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
-                {momentoData.map((m) => (
-                  <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#F3F7FB', border: '1px solid var(--borde)', borderRadius: '999px', padding: '4px 10px', fontSize: '12px' }}>
-                    <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: MOMENTO_COLORS[m.name] ?? '#94A3B8', display: 'inline-block' }} />
-                    <strong>{m.value}</strong> · {m.name}
-                  </span>
-                ))}
-              </div>
-              <Text size={200} block style={{ color: 'var(--texto-suave)', marginTop: '8px' }}>
-                {momentoData.length === 1 && momentoData[0]?.name === 'Planificación y Ejecución'
-                  ? `Los ${filtrados.length} documentos evidencian uso de tecnología tanto en la planificación como en la ejecución de las clases.`
-                  : 'Cada documento se clasifica en el momento pedagógico donde evidencia uso de tecnología.'}
+          {botonFuentes('Planificaciones, ejecución en clases y uso de tecnologías', filtrados, 'Documentos y fragmentos usados para comparar planificaciones, informes de ejecución en clases y uso de tecnologías.')}
+          <Text weight="semibold" size={400} block>Planificaciones, ejecución en clases y uso de tecnologías</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+            Compara cuántos documentos son planificaciones, cuántos son informes o evidencias de ejecución en clases y cuántos evidencian uso de tecnologías. Un mismo documento puede cumplir más de una categoría.
+          </Text>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={comparativaData} layout="vertical" margin={{ top: 8, right: 40, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+              <YAxis type="category" dataKey="name" width={205} tick={{ fontSize: 11 }} />
+              <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
+              <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={36}>
+                {comparativaData.map((item) => <Cell key={item.name} fill={item.color} />)}
+                <LabelList dataKey="value" position="right" style={{ fontSize: 12, fontWeight: 600 }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px' }}>
+            {comparativaData.map((item) => (
+              <Text key={item.name} size={200} block>
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: item.color, display: 'inline-block', marginRight: '6px' }} />
+                <strong>{item.value}</strong> · {item.name}: {item.detalle}
               </Text>
-            </>
-          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
+            ))}
+          </div>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginTop: '8px' }}>
+            Relación planificaciones / informes de ejecución en clases: <strong>{comparativaData[0]?.value ?? 0} : {comparativaData[1]?.value ?? 0}</strong>.
+            {((comparativaData[1]?.value ?? 0) > 0)
+              ? ` Hay ${Math.round(((comparativaData[0]?.value ?? 0) / (comparativaData[1]?.value ?? 1)) * 100)} planificaciones por cada 100 informes de ejecución.`
+              : ' No hay informes de ejecución en los filtros seleccionados.'}
+          </Text>
         </div>
 
         <div style={chartBox}>
