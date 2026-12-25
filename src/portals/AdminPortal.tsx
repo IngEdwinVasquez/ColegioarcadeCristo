@@ -16,7 +16,6 @@ import { UsuariosPage } from '../modules/administrativo/UsuariosPage'
 import { RolesPage } from '../modules/administrativo/RolesPage'
 import { AulasViewManagement } from '../modules/aulas/aulas'
 import { CursoAsignaturaPage } from '../modules/aulas/CursoAsignaturaPage'
-import { CorregirExamenPage } from '../modules/academico/CorregirExamenPage'
 import { PlanificadorPage } from '../modules/planificador/PlanificadorPage'
 import { RegistroGradoPage } from '../modules/registro/RegistroGradoPage'
 import { EncuentrosPage } from '../modules/encuentros/EncuentrosPage'
@@ -41,7 +40,6 @@ import {
   BookOpenRegular,
   ShieldPersonRegular,
   ShieldCheckmarkRegular,
-  DocumentPdfRegular,
 } from '@fluentui/react-icons'
 
 const NAV: NavItem[] = [
@@ -54,7 +52,6 @@ const NAV: NavItem[] = [
   { to: '/administrativo/promocion', label: 'Promoción', icon: <ArrowUpRegular />, group: 'Gestión' },
   { to: '/administrativo/asignaciones', label: 'Asignaciones', icon: <LinkSquareRegular />, group: 'Gestión' },
   { to: '/administrativo/gestion-academica', label: 'Agregar Asignaturas', icon: <BookRegular />, group: 'Gestión' },
-  { to: '/administrativo/corregir-examen', label: 'Corregir examen (IA)', icon: <DocumentPdfRegular />, group: 'Académico' },
   { to: '/administrativo/aulas-curso', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico', highlight: true },
   { to: '/administrativo/personas', label: 'Personal', icon: <PeopleTeamRegular />, group: 'Personas' },
   { to: '/administrativo/siger', label: 'SIGERD', icon: <BookOpenRegular />, group: 'Personas' },
@@ -76,7 +73,7 @@ export function AdminPortal() {
         <Route path="asignaciones" element={<AsignacionesPage />} />
         <Route path="gestion-academica" element={<AcademicaTecPage />} />
         <Route path="registro-grado" element={<RegistroGradoPage scope={{ kind: 'todos' }} />} />
-        <Route path="corregir-examen" element={<CorregirExamenPage />} />
+        <Route path="corregir-examen" element={<Navigate to="/administrativo/aulas-curso" replace />} />
         <Route path="carga-horaria" element={<Navigate to="/administrativo/aulas-curso?vista=carga" replace />} />
         <Route path="documentos" element={<Navigate to="/administrativo/aulas-curso?vista=docentes" replace />} />
         <Route path="documentos-minerd" element={<Navigate to="/administrativo/aulas-curso?vista=documentos" replace />} />

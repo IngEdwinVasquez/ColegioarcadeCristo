@@ -1257,6 +1257,8 @@ export interface CursoActividad {
   /** Id. de la imagen relacionada con la actividad. */
   imageRef?: string
   puntos?: number
+  /** Porcentaje de la calificación de la unidad si la actividad obtiene el máximo (100). */
+  peso?: number
   desde?: string
   hasta?: string
 }
@@ -1265,7 +1267,7 @@ export interface CursoEntrega {
   id: string
   actividadId: string
   studentId: string
-  archivos: Array<{ name: string; url: string }>
+  archivos: Array<{ name: string; url: string; ref?: string }>
   texto?: string
   calificacion?: string
   comentario?: string
@@ -1293,6 +1295,8 @@ export interface CursoUnidad {
   informeFecha?: string
   desde?: string
   hasta?: string
+  /** Forma de calcular la calificación de la unidad: promedio o suma de las actividades. */
+  modoCalculo?: 'promedio' | 'suma'
   recursos: CursoRecurso[]
   actividades: CursoActividad[]
 }
