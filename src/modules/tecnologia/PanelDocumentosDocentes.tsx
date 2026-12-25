@@ -80,6 +80,12 @@ const USO_COLORS: Record<string, string> = {
   'No especificado': '#94A3B8',
 }
 const MOMENTOS_ORDEN = ['Planificación', 'Ejecución', 'Planificación y Ejecución', 'No especificado'] as const
+const MOMENTO_COLORS: Record<string, string> = {
+  Planificación: '#0A1F2B',
+  Ejecución: '#0095C8',
+  'Planificación y Ejecución': '#6A4C93',
+  'No especificado': '#94A3B8',
+}
 
 function mesDeDocumento(d: { updatedAt?: string; createdAt?: string; year?: string; years?: string[] }): { key: string; label: string; orden: number } {
   const iso = d.updatedAt || d.createdAt
@@ -520,21 +526,25 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
     return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 12)
   }, [filtrados])
 
-  const iaData = useMemo(() => {
-    const map = new Map<string, { name: string; modelos: number; agentes: number; total: number }>()
+  const iaPorDocente = useMemo(() => {
+    const map = new Map<string, number>()
     for (const d of filtrados) {
-      const nombres = new Map<string, 'modelo' | 'agente'>()
-      for (const m of d.tecnologia.modelosIA) if (m) nombres.set(m, 'modelo')
-      for (const a of d.tecnologia.agentesIA) if (a && !nombres.has(a)) nombres.set(a, 'agente')
-      for (const [name, tipo] of nombres) {
-        let row = map.get(name)
-        if (!row) { row = { name, modelos: 0, agentes: 0, total: 0 }; map.set(name, row) }
-        if (tipo === 'modelo') row.modelos += 1
-        else row.agentes += 1
-        row.total += 1
-      }
+      if (!d.tecnologia.usaIA) continue
+      const name = d.docente || 'Sin docente'
+      map.set(name, (map.get(name) ?? 0) + 1)
     }
-    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 12)
+    return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+  }, [filtrados])
+
+  const iaEtiquetas = useMemo(() => {
+    const modelos = new Set<string>()
+    const agentes = new Set<string>()
+    for (const d of filtrados) {
+      if (!d.tecnologia.usaIA) continue
+      for (const m of d.tecnologia.modelosIA) if (m && m !== 'Modelo IA no especificado') modelos.add(m)
+      for (const a of d.tecnologia.agentesIA) if (a) agentes.add(a)
+    }
+    return { modelos: [...modelos].sort((a, b) => a.localeCompare(b, 'es')), agentes: [...agentes].sort((a, b) => a.localeCompare(b, 'es')) }
   }, [filtrados])
 
   const recursosTicData = useMemo(() => {
@@ -739,39 +749,70 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <div style={chartBox}>
           {botonFuentes('Momento pedagógico', filtrados, 'Documentos y fragmentos usados para calcular la distribución por momento pedagógico.')}
           <Text weight="semibold" size={400} block>Momento pedagógico</Text>
-          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos que evidencian uso de tecnología en la planificación, en la ejecución o en ambas.</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Uso de tecnología evidenciado en la planificación, en la ejecución de clases o en ambas.</Text>
           {momentoData.length ? (
-            <ResponsiveContainer width="100%" height={Math.max(240, momentoData.length * 46)}>
-              <BarChart data={momentoData} layout="vertical" margin={{ top: 8, right: 36, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 11 }} />
-                <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
-                <Bar dataKey="value" fill={CHART_COLOR} radius={[0, 4, 4, 0]}>
-                  <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <>
+              <div style={{ position: 'relative' }}>
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={momentoData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={98} paddingAngle={2}>
+                      {momentoData.map((m) => <Cell key={m.name} fill={MOMENTO_COLORS[m.name] ?? '#94A3B8'} />)}
+                    </Pie>
+                    <RTooltip formatter={(value) => [`${value} documento(s)`, 'Documentos']} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center', pointerEvents: 'none' }}>
+                  <Text weight="semibold" size={600} block>{filtrados.length}</Text>
+                  <Text size={100} block style={{ color: 'var(--texto-suave)' }}>documentos</Text>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                {momentoData.map((m) => (
+                  <span key={m.name} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#F3F7FB', border: '1px solid var(--borde)', borderRadius: '999px', padding: '4px 10px', fontSize: '12px' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: MOMENTO_COLORS[m.name] ?? '#94A3B8', display: 'inline-block' }} />
+                    <strong>{m.value}</strong> · {m.name}
+                  </span>
+                ))}
+              </div>
+              <Text size={200} block style={{ color: 'var(--texto-suave)', marginTop: '8px' }}>
+                {momentoData.length === 1 && momentoData[0]?.name === 'Planificación y Ejecución'
+                  ? `Los ${filtrados.length} documentos evidencian uso de tecnología tanto en la planificación como en la ejecución de las clases.`
+                  : 'Cada documento se clasifica en el momento pedagógico donde evidencia uso de tecnología.'}
+              </Text>
+            </>
           ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
         </div>
 
         <div style={chartBox}>
           {botonFuentes('Uso de inteligencia artificial', filtrados.filter((d) => d.tecnologia.usaIA), 'Documentos y fragmentos etiquetados con uso de inteligencia artificial, modelos y agentes.')}
           <Text weight="semibold" size={400} block>Uso de inteligencia artificial</Text>
-          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Modelos y agentes inteligentes identificados en los documentos ({docsConIA} documento(s) con IA).</Text>
-          {iaData.length ? (
-            <ResponsiveContainer width="100%" height={Math.max(280, iaData.length * 30)}>
-              <BarChart data={iaData} layout="vertical" margin={{ top: 8, right: 30, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={175} tick={{ fontSize: 11 }} />
-                <RTooltip formatter={(value, name) => [`${value} documento(s)`, String(name)]} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="modelos" name="Modelo IA" stackId="ia" fill="#0095C8" />
-                <Bar dataKey="agentes" name="Agente IA" stackId="ia" fill="#6A4C93" />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>{docsConIA ? 'IA mencionada sin modelo o agente especificado.' : 'Ningún documento etiquetado usa IA en los filtros seleccionados.'}</Text>}
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>
+            Documentos con IA: {docsConIA} de {filtrados.length}{filtrados.length ? ` (${Math.round((docsConIA / filtrados.length) * 100)}%)` : ''}. Muestra qué docentes la usan y qué modelos o agentes se identificaron.
+          </Text>
+          {iaPorDocente.length ? (
+            <>
+              <ResponsiveContainer width="100%" height={Math.max(220, iaPorDocente.length * 34)}>
+                <BarChart data={iaPorDocente} layout="vertical" margin={{ top: 8, right: 36, left: 8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 11 }} />
+                  <RTooltip formatter={(value) => [`${value} documento(s) con IA`, 'Documentos']} />
+                  <Bar dataKey="value" fill="#6A4C93" radius={[0, 4, 4, 0]} maxBarSize={28}>
+                    <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+              <div style={{ marginTop: '8px' }}>
+                <Text size={200} block><strong>Modelos IA:</strong> {iaEtiquetas.modelos.length ? iaEtiquetas.modelos.join(', ') : 'No especificados en los documentos'}</Text>
+                <Text size={200} block><strong>Agentes inteligentes:</strong> {iaEtiquetas.agentes.length ? iaEtiquetas.agentes.join(', ') : 'No especificados en los documentos'}</Text>
+                {!iaEtiquetas.modelos.length && !iaEtiquetas.agentes.length && (
+                  <Text size={200} block style={{ color: 'var(--texto-suave)', marginTop: '4px' }}>
+                    Los documentos mencionan IA sin detallar el modelo o agente. Puedes completarlo en Documentos Docentes → Editar → Etiquetado de uso de tecnología.
+                  </Text>
+                )}
+              </div>
+            </>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Ningún documento etiquetado usa IA en los filtros seleccionados.</Text>}
         </div>
       </div>
 
