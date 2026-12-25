@@ -1375,6 +1375,12 @@ export interface DocenteDocumento {
   course: string
   /** Asignatura del documento. */
   subject: string
+  /** Categoría del documento (para el filtro de categoría). */
+  categoria?: string
+  /** Asignaturas detectadas/etiquetadas en los fragmentos del documento. */
+  asignaturas?: string[]
+  /** Origen: documento subido por docente o documento generado del análisis de carpetas. */
+  origen?: 'docente' | 'analisis'
   fileName: string
   /** Id. del archivo en el drive del sitio de SharePoint. */
   ref: string
