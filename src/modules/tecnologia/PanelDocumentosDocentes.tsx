@@ -768,25 +768,6 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           <option value="">Todos los docentes</option>
           {opciones.teachers.map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
-        <Select
-          value={fNivel}
-          onChange={(_, d) => {
-            setFNivel(d.value)
-            setFDocente('')
-            setFCourse('')
-            setFSubject('')
-            setFCategoria('')
-            setFDimension('')
-            setFMonth('')
-            setFMomento('')
-            setFIA('')
-            setDetalleDocente('')
-          }}
-          style={{ minWidth: '160px' }}
-        >
-          <option value="">Todos los niveles</option>
-          {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
-        </Select>
         <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '190px' }}>
           <option value="">Todos los años</option>
           {opciones.years.map((x) => <option key={x} value={x}>{x}{x === anioVigente ? ' (Vigente)' : ''}</option>)}
