@@ -49,6 +49,7 @@ interface DocView {
 
 const CHART_COLOR = '#0082AD'
 const CHART_GRID = '#D9E6EF'
+const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
 
@@ -91,7 +92,14 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   }, [docsCol.refresh])
 
   useEffect(() => {
-    if (embeddedLevel) setFNivel(embeddedLevel)
+    if (embeddedLevel) {
+      setFNivel(embeddedLevel)
+      setFDocente('')
+      setFCourse('')
+      setFSubject('')
+      setFCategoria('')
+      setFDimension('')
+    }
   }, [embeddedLevel])
 
   useEffect(() => {
@@ -156,14 +164,15 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   }, [docsCol.items, analisis])
 
   const opciones = useMemo(() => {
-    const base = fDocente ? docs.filter((d) => d.docente === fDocente) : docs
-    const levels = new Set<string>()
+    const baseNivel = fNivel ? docs.filter((d) => d.nivel === fNivel) : docs
+    const base = fDocente ? baseNivel.filter((d) => d.docente === fDocente) : baseNivel
+    const levels = new Set<string>(ALL_LEVELS)
     const years = new Set<string>([...ANIOS_ESCOLARES, anioVigente])
     const courses = new Set<string>()
     const subjects = new Set<string>()
     const cats = new Set<string>()
     const teachers = new Set<string>()
-    for (const d of docs) if (d.docente && d.docente !== 'General') teachers.add(d.docente)
+    for (const d of baseNivel) if (d.docente && d.docente !== 'General') teachers.add(d.docente)
     for (const d of base) {
       if (d.nivel) levels.add(d.nivel)
       for (const y of d.years) if (y) years.add(y)
@@ -183,7 +192,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       categories: [...cats].sort((a, b) => a.localeCompare(b, 'es')),
       teachers: [...teachers].sort((a, b) => a.localeCompare(b, 'es')),
     }
-  }, [docs, courseGrade, fDocente, anioVigente])
+  }, [docs, courseGrade, fDocente, fNivel, anioVigente])
 
   const filtrados = useMemo(() => {
     const norm = (s: string) => s.trim().toLowerCase()
@@ -275,7 +284,23 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
           <option value="">Todos los docentes</option>
           {opciones.teachers.map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
+        <Select
+          value={fNivel}
+          onChange={(_, d) => {
+            setFNivel(d.value)
+            setFDocente('')
+            setFCourse('')
+            setFSubject('')
+            setFCategoria('')
+            setFDimension('')
+          }}
+          style={{ minWidth: '160px' }}
+        >
+          <option value="">Todos los niveles</option>
+          {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
         <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '190px' }}>
+          <option value="">Todos los años</option>
           {opciones.years.map((x) => <option key={x} value={x}>{x}{x === anioVigente ? ' (Vigente)' : ''}</option>)}
         </Select>
         <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
