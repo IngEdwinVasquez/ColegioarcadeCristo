@@ -337,21 +337,29 @@ export function FormularioRetroalimentacion({ open, onClose, anio, nivel, coordi
   )
 }
 
-export function FormularioAcuerdo({ open, onClose, anio, nivel, coordinadorId, coordinadorName, teachers, initial, observacionId, teacherId }: FormBaseProps & { initial?: AcuerdoPedagogico | null; observacionId?: string; teacherId?: string }) {
+export function FormularioAcuerdo({ open, onClose, anio, nivel, coordinadorId, coordinadorName, teachers, rubrica, onUpload, initial, observacionId, teacherId }: FormBaseProps & { initial?: AcuerdoPedagogico | null; observacionId?: string; teacherId?: string }) {
   const [form, setForm] = useState<AcuerdoPedagogico>(() => initial ?? {
     id: genId('aacdo'), anio, nivel, observacionId, coordinadorId, coordinadorName, teacherId: teacherId ?? teachers[0]?.id ?? '', docenteName: teachers.find((t) => t.id === teacherId)?.fullName ?? teachers[0]?.fullName ?? '',
     descripcion: '', responsable: '', fechaLimite: hoy(), estado: 'Pendiente', seguimiento: '', evidenciasIds: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
   })
   useEffect(() => { if (open && initial) setForm(initial) }, [open, initial])
+  const ev = useEvidenciaAdjunta('D2', open)
+  const [busy, setBusy] = useState(false)
   const guardar = async () => {
-    await dataService.saveAudCoordAcuerdo({
-      ...form, id: form.id, anio, nivel, coordinadorId, coordinadorName, docenteName: teachers.find((t) => t.id === form.teacherId)?.fullName ?? form.docenteName, updatedAt: new Date().toISOString(),
+    setBusy(true)
+    try {
+      const docente = teachers.find((t) => t.id === form.teacherId)
+      const evId = ev.hasEvidence && onUpload ? await onUpload(ev.file ?? new File([new Blob([ev.descripcion])], `${form.id}-evidencia.txt`, { type: 'text/plain' }), ev.meta({ categoria: 'Acuerdo', fase: 'Ejecución', teacherId: form.teacherId, docenteName: docente?.fullName })) : ''
+      await dataService.saveAudCoordAcuerdo({
+        ...form, id: form.id, anio, nivel, coordinadorId, coordinadorName, docenteName: docente?.fullName ?? form.docenteName,
+        evidenciasIds: evId ? [...new Set([...form.evidenciasIds, evId])] : form.evidenciasIds, updatedAt: new Date().toISOString(),
       })
-    onClose()
+      onClose()
+    } finally { setBusy(false) }
   }
   return (
-    <ModalForm open={open} onOpenChange={(o) => { if (!o) onClose() }} title={initial ? 'Editar acuerdo' : 'Nuevo acuerdo'} width={700}
-      actions={<><Button appearance="secondary" onClick={onClose}>Cancelar</Button><Button appearance="primary" onClick={() => void guardar()}>Guardar acuerdo</Button></>}>
+    <ModalForm open={open} onOpenChange={(o) => { if (!o) onClose() }} title={initial ? 'Editar acuerdo' : 'Nuevo acuerdo'} width={740}
+      actions={<><Button appearance="secondary" onClick={onClose} disabled={busy}>Cancelar</Button><Button appearance="primary" onClick={() => void guardar()} disabled={busy}>{busy ? 'Guardando…' : 'Guardar acuerdo'}</Button></>}>
       <FormField label="Descripción del acuerdo"><Textarea value={form.descripcion} onChange={(_, d) => setForm({ ...form, descripcion: d.value })} rows={2} /></FormField>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
         <FormField label="Docente"><Select value={form.teacherId} onChange={(_, d) => setForm({ ...form, teacherId: d.value, docenteName: teachers.find((t) => t.id === d.value)?.fullName ?? '' })}>{teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}</Select></FormField>
@@ -361,6 +369,7 @@ export function FormularioAcuerdo({ open, onClose, anio, nivel, coordinadorId, c
         <FormField label="Fecha de cumplimiento"><Input type="date" value={form.fechaCumplimiento ?? ''} onChange={(_, d) => setForm({ ...form, fechaCumplimiento: d.value })} /></FormField>
       </div>
       <FormField label="Seguimiento"><Textarea value={form.seguimiento} onChange={(_, d) => setForm({ ...form, seguimiento: d.value })} rows={2} /></FormField>
+      <EvidenciaAdjunta rubrica={rubrica} defaultDimension="D2" {...ev} />
     </ModalForm>
   )
 }
