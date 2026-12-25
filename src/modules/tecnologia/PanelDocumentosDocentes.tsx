@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Select, Spinner, Text } from '@fluentui/react-components'
 import {
   ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  Tooltip as RTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList,
+  Tooltip as RTooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, Legend,
 } from 'recharts'
 import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
@@ -45,11 +45,20 @@ interface DocView {
   dimensiones: string[]
   puntajes?: AnalisisDoc['puntajes']
   fileName: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 const CHART_COLOR = '#0082AD'
 const CHART_GRID = '#D9E6EF'
 const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
+const DIM_COLORS: Record<string, string> = {
+  Planificación: '#0A1F2B',
+  Ejecución: '#0095C8',
+  Instrumentos: '#6A4C93',
+  Resultados: '#1E8E3E',
+}
+const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const chartBox = { border: '1px solid var(--borde)', borderRadius: '12px', background: 'var(--superficie)', padding: '14px' } as const
 const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '14px' } as const
 
@@ -136,6 +145,8 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         categorias,
         dimensiones: dimensionesDeDocumento(d),
         fileName: d.fileName,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
       }
     })
     const generados: DocView[] = analisis.map((a) => {
@@ -253,6 +264,84 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   const docentesUnicos = new Set(filtrados.map((d) => d.docente).filter((n) => n !== 'General')).size
   const categoriasUnicas = new Set(filtrados.flatMap((d) => d.categorias)).size
 
+  const promedioAuditoria = useMemo(() => {
+    const totals = filtrados
+      .filter((d) => d.puntajes)
+      .map((d) => DIMENSIONES.reduce((acc, dim) => acc + (d.puntajes?.[dim] ?? 0), 0))
+    return totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : 0
+  }, [filtrados])
+
+  const rankingData = useMemo(() => {
+    const map = new Map<string, { sums: number[]; n: number; docs: number }>()
+    for (const d of filtrados) {
+      if (!d.docente || d.docente === 'General') continue
+      let row = map.get(d.docente)
+      if (!row) {
+        row = { sums: [0, 0, 0, 0], n: 0, docs: 0 }
+        map.set(d.docente, row)
+      }
+      row.docs += 1
+      if (d.puntajes) {
+        DIMENSIONES.forEach((dim, i) => { row!.sums[i] += Number(d.puntajes?.[dim] ?? 0) })
+        row.n += 1
+      }
+    }
+    return [...map.entries()].map(([name, r]) => {
+      const value = r.n ? Math.round(r.sums.reduce((a, b) => a + b, 0) / r.n) : r.docs
+      return { name, value, conPuntaje: r.n > 0, documentos: r.docs }
+    }).sort((a, b) => b.value - a.value)
+  }, [filtrados])
+
+  const monthlyData = useMemo(() => {
+    type MonthRow = { name: string; orden: number; Planificación: number; Ejecución: number; Instrumentos: number; Resultados: number }
+    const map = new Map<string, MonthRow>()
+    const ensure = (key: string, name: string, orden: number): MonthRow => {
+      let row = map.get(key)
+      if (!row) {
+        row = { name, orden, Planificación: 0, Ejecución: 0, Instrumentos: 0, Resultados: 0 }
+        map.set(key, row)
+      }
+      return row
+    }
+    for (const d of filtrados) {
+      const iso = d.updatedAt || d.createdAt
+      let row: MonthRow | undefined
+      if (iso) {
+        const dt = new Date(iso)
+        if (!Number.isNaN(dt.getTime())) {
+          const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
+          row = ensure(key, `${MONTHS_ES[dt.getMonth()]} ${dt.getFullYear()}`, dt.getFullYear() * 12 + dt.getMonth())
+        }
+      }
+      if (!row) {
+        const y = d.year || d.years[0] || 'Sin fecha'
+        row = ensure(`Y:${y}`, `Año escolar ${y}`, 900000)
+      }
+      for (const dim of DIMENSIONES) if (d.dimensiones.includes(dim)) row[dim] += 1
+    }
+    return [...map.values()].sort((a, b) => a.orden - b.orden)
+  }, [filtrados])
+
+  const coverageData = useMemo(() => {
+    type CoverageRow = { name: string; total: number; Planificación: number; Ejecución: number; Instrumentos: number; Resultados: number }
+    const usePair = !!(fDocente || fCourse || fSubject || fCategoria || fDimension)
+    const map = new Map<string, CoverageRow>()
+    for (const d of filtrados) {
+      const name = usePair ? `${d.course || 'Sin curso'} · ${d.subject || 'Sin asignatura'}` : (d.course || 'Sin curso')
+      let row = map.get(name)
+      if (!row) {
+        row = { name, total: 0, Planificación: 0, Ejecución: 0, Instrumentos: 0, Resultados: 0 }
+        map.set(name, row)
+      }
+      let any = false
+      for (const dim of DIMENSIONES) {
+        if (d.dimensiones.includes(dim)) { row[dim] += 1; any = true }
+      }
+      if (any) row.total += 1
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 10)
+  }, [filtrados, fDocente, fCourse, fSubject, fCategoria, fDimension])
+
   if (docsCol.loading || cargandoAnalisis) return <Spinner label="Cargando información de Documentos Docentes…" />
 
   return (
@@ -325,6 +414,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Documentos</Text><Text weight="semibold" size={600} block>{filtrados.length}</Text></div>
         <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Docentes</Text><Text weight="semibold" size={600} block>{docentesUnicos}</Text></div>
         <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Categorías etiquetadas</Text><Text weight="semibold" size={600} block>{categoriasUnicas}</Text></div>
+        <div style={chartBox}><Text size={200} style={{ color: 'var(--texto-suave)' }}>Promedio de auditoría</Text><Text weight="semibold" size={600} block>{promedioAuditoria}/100</Text></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
@@ -359,6 +449,59 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
             </BarChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px', marginBottom: '14px' }}>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Ranking por docente</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Puntaje total de auditoría /100 (documentos del filtro cuando no hay puntaje)</Text>
+          {rankingData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(300, rankingData.length * 28)}>
+              <BarChart data={rankingData} layout="vertical" margin={{ top: 8, right: 36, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 11 }} />
+                <RTooltip />
+                <Bar dataKey="value" fill={CHART_COLOR} radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="value" position="right" style={{ fontSize: 11 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
+        </div>
+        <div style={chartBox}>
+          <Text weight="semibold" size={400} block>Cobertura por curso / asignatura</Text>
+          <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos por curso y asignatura, agrupados por dimensión</Text>
+          {coverageData.length ? (
+            <ResponsiveContainer width="100%" height={Math.max(320, coverageData.length * 32)}>
+              <BarChart data={coverageData} layout="vertical" margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" width={240} tick={{ fontSize: 10 }} />
+                <RTooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {DIMENSIONES.map((dim) => <Bar key={dim} dataKey={dim} stackId="cobertura" fill={DIM_COLORS[dim]} />)}
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
+        </div>
+      </div>
+
+      <div style={{ ...chartBox, marginBottom: '14px' }}>
+        <Text weight="semibold" size={400} block>Evolución por mes</Text>
+        <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '8px' }}>Documentos de Documentos Docentes según mes de actualización y dimensión</Text>
+        {monthlyData.length ? (
+          <ResponsiveContainer width="100%" height={320}>
+            <BarChart data={monthlyData} margin={{ top: 8, right: 20, left: 8, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+              <RTooltip />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              {DIMENSIONES.map((dim) => <Bar key={dim} dataKey={dim} stackId="mes" fill={DIM_COLORS[dim]} />)}
+            </BarChart>
+          </ResponsiveContainer>
+        ) : <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin datos para los filtros seleccionados.</Text>}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 460px), 1fr))', gap: '14px' }}>
