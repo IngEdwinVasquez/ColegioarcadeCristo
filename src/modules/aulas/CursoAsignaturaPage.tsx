@@ -1087,19 +1087,6 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                   )}
                   <div className={styles.actions} style={{ marginTop: '6px' }}>
                     {editable && <Button size="small" appearance="secondary" onClick={() => { setEntregaTarget({ unidadId: u.id, actividadId: a.id }); setEntregaEstudiante(estudiantesCurso[0]?.id ?? '') }}>Subir entrega</Button>}
-                    {editable && (
-                      <Tooltip content="Corregir entregas de esta actividad con IA" relationship="label" withArrow>
-                        <Button
-                          size="small"
-                          appearance="secondary"
-                          icon={corrigiendoAct === a.id ? <Spinner size="tiny" /> : <SparkleRegular />}
-                          disabled={corrigiendoAct === a.id}
-                          title="Corregir entregas de esta actividad con IA"
-                          aria-label="Corregir entregas de esta actividad con IA"
-                          onClick={() => void corregirActividadIA(a)}
-                        />
-                      </Tooltip>
-                    )}
                     {editable && <Button size="small" appearance="secondary" icon={<EditRegular />} onClick={() => setNuevaActividad({ unidadId: u.id, act: a })}>Editar actividad</Button>}
                     {editable && <Button size="small" appearance="subtle" icon={<DeleteRegular />} onClick={() => setUnidad(u.id, { actividades: u.actividades.filter((x) => x.id !== a.id) })}>Eliminar actividad</Button>}
                     {isStudent && <Button size="small" appearance="primary" icon={busy ? <Spinner size="tiny" /> : <ArrowUploadRegular />} disabled={busy} onClick={() => { setStudentActividad(a.id); studentFileRef.current?.click() }}>Subir y entregar actividad</Button>}
@@ -1229,7 +1216,27 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
                   <TableHeader>
                     <TableRow>
                       <TableHeaderCell>Estudiante</TableHeaderCell>
-                      {u.actividades.map((a) => <TableHeaderCell key={a.id}>{a.titulo}{a.peso != null ? ` (${a.peso}%)` : ''}</TableHeaderCell>)}
+                      {u.actividades.map((a) => (
+                        <TableHeaderCell key={a.id}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span>{a.titulo}{a.peso != null ? ` (${a.peso}%)` : ''}</span>
+                            {editable && (
+                              <Tooltip content="Corregir entregas de esta actividad con IA" relationship="label" withArrow>
+                                <Button
+                                  size="small"
+                                  appearance="subtle"
+                                  icon={corrigiendoAct === a.id ? <Spinner size="tiny" /> : <SparkleRegular />}
+                                  disabled={corrigiendoAct === a.id}
+                                  title="Corregir entregas de esta actividad con IA"
+                                  aria-label="Corregir entregas de esta actividad con IA"
+                                  style={{ minWidth: 0, padding: '2px' }}
+                                  onClick={() => void corregirActividadIA(a)}
+                                />
+                              </Tooltip>
+                            )}
+                          </span>
+                        </TableHeaderCell>
+                      ))}
                       <TableHeaderCell>{u.modoCalculo === 'suma' ? 'Suma de la unidad' : 'Promedio de la unidad'}</TableHeaderCell>
                     </TableRow>
                   </TableHeader>
