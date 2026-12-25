@@ -1440,3 +1440,5 @@ export interface MinerdDoc {
   updatedAt: string
 }
 
+
+export * from './auditoriaCoordinacion'
