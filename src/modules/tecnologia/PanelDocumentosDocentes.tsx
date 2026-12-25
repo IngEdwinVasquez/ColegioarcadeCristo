@@ -8,6 +8,8 @@ import { useApp } from '../../context/useApp'
 import { dataService } from '../../services/dataService'
 import { DATA_CHANGED_EVENT, useCollection } from '../../hooks/useCollection'
 import { DIMENSIONES, dimensionesDeDocumento } from '../../services/docenteDocsTags'
+import { ANIOS_ESCOLARES } from '../../services/anioEscolar'
+import { useAnioVigente } from '../../hooks/useAnioVigente'
 import { cursoNombre, gradoDe } from '../../utils/academic'
 import type { DocenteDocumento } from '../../types'
 
@@ -53,11 +55,12 @@ const filtersRow = { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems:
 export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: string } = {}) {
   const { grades } = useApp()
   const docsCol = useCollection<DocenteDocumento>(dataService.getDocenteDocs)
+  const [anioVigente, cambiarAnioVigente] = useAnioVigente()
   const [analisis, setAnalisis] = useState<AnalisisDoc[]>([])
   const [cargandoAnalisis, setCargandoAnalisis] = useState(true)
 
   const [fNivel, setFNivel] = useState(embeddedLevel ?? '')
-  const [fYear, setFYear] = useState('')
+  const [fYear, setFYear] = useState(anioVigente)
   const [fCourse, setFCourse] = useState('')
   const [fSubject, setFSubject] = useState('')
   const [fCategoria, setFCategoria] = useState('')
@@ -90,6 +93,10 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   useEffect(() => {
     if (embeddedLevel) setFNivel(embeddedLevel)
   }, [embeddedLevel])
+
+  useEffect(() => {
+    setFYear(anioVigente)
+  }, [anioVigente])
 
   const courseGrade = useMemo(() => {
     const m = new Map<string, number>()
@@ -149,21 +156,25 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
   }, [docsCol.items, analisis])
 
   const opciones = useMemo(() => {
+    const base = fDocente ? docs.filter((d) => d.docente === fDocente) : docs
     const levels = new Set<string>()
-    const years = new Set<string>()
+    const years = new Set<string>([...ANIOS_ESCOLARES, anioVigente])
     const courses = new Set<string>()
     const subjects = new Set<string>()
     const cats = new Set<string>()
     const teachers = new Set<string>()
-    for (const d of docs) {
+    for (const d of docs) if (d.docente && d.docente !== 'General') teachers.add(d.docente)
+    for (const d of base) {
       if (d.nivel) levels.add(d.nivel)
       for (const y of d.years) if (y) years.add(y)
       if (d.course) courses.add(d.course)
       for (const s of d.asignaturas) if (s) subjects.add(s)
       for (const c of d.categorias) if (c) cats.add(c)
-      if (d.docente && d.docente !== 'General') teachers.add(d.docente)
+      if (d.origen === 'analisis' && d.grados.length) {
+        for (const [c, n] of courseGrade) if (d.grados.includes(n)) courses.add(c)
+      }
     }
-    for (const c of courseGrade.keys()) courses.add(c)
+    if (!fDocente) for (const c of courseGrade.keys()) courses.add(c)
     return {
       levels: [...levels].sort((a, b) => a.localeCompare(b, 'es')),
       years: [...years].sort(),
@@ -172,14 +183,14 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       categories: [...cats].sort((a, b) => a.localeCompare(b, 'es')),
       teachers: [...teachers].sort((a, b) => a.localeCompare(b, 'es')),
     }
-  }, [docs, courseGrade])
+  }, [docs, courseGrade, fDocente, anioVigente])
 
   const filtrados = useMemo(() => {
     const norm = (s: string) => s.trim().toLowerCase()
     const selectedGrade = fCourse ? courseGrade.get(fCourse) : undefined
     return docs.filter((d) => {
       if (fNivel && d.nivel !== fNivel) return false
-      if (fYear && !d.years.includes(fYear) && d.year !== fYear) return false
+      if (fYear && fYear !== anioVigente && !d.years.includes(fYear) && d.year !== fYear) return false
       if (fCourse) {
         const byCourse = d.course === fCourse
         const byGrade = d.origen === 'analisis' && selectedGrade != null && d.grados.includes(selectedGrade)
@@ -191,7 +202,7 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
       if (fDimension && !d.dimensiones.includes(fDimension)) return false
       return true
     })
-  }, [docs, fNivel, fYear, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade])
+  }, [docs, fNivel, fYear, fCourse, fSubject, fCategoria, fDocente, fDimension, courseGrade, anioVigente])
 
   const radarData = useMemo(() => {
     return DIMENSIONES.map((dim) => {
@@ -237,16 +248,35 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
 
   return (
     <div>
-      <div style={filtersRow}>
-        {!embeddedLevel && (
-          <Select value={fNivel} onChange={(_, d) => setFNivel(d.value)} style={{ minWidth: '150px' }}>
-            <option value="">Todos los niveles</option>
-            {opciones.levels.map((x) => <option key={x} value={x}>{x}</option>)}
-          </Select>
-        )}
-        <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '150px' }}>
-          <option value="">Todos los años</option>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '10px' }}>
+        <Text size={200} weight="semibold">Año escolar vigente:</Text>
+        <Select
+          value={anioVigente}
+          onChange={(_, d) => { cambiarAnioVigente(d.value); setFYear(d.value) }}
+          style={{ minWidth: '170px' }}
+          aria-label="Cambiar año escolar vigente"
+        >
           {opciones.years.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Text size={200} style={{ color: 'var(--texto-suave)' }}>Los documentos se consideran parte del año escolar vigente seleccionado.</Text>
+      </div>
+      <div style={filtersRow}>
+        <Select
+          value={fDocente}
+          onChange={(_, d) => {
+            setFDocente(d.value)
+            setFCourse('')
+            setFSubject('')
+            setFCategoria('')
+            setFDimension('')
+          }}
+          style={{ minWidth: '220px' }}
+        >
+          <option value="">Todos los docentes</option>
+          {opciones.teachers.map((x) => <option key={x} value={x}>{x}</option>)}
+        </Select>
+        <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '190px' }}>
+          {opciones.years.map((x) => <option key={x} value={x}>{x}{x === anioVigente ? ' (Vigente)' : ''}</option>)}
         </Select>
         <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
           <option value="">Todos los cursos</option>
@@ -259,10 +289,6 @@ export function PanelDocumentosDocentes({ embeddedLevel }: { embeddedLevel?: str
         <Select value={fCategoria} onChange={(_, d) => setFCategoria(d.value)} style={{ minWidth: '220px' }}>
           <option value="">Todas las categorías</option>
           {opciones.categories.map((x) => <option key={x} value={x}>{x}</option>)}
-        </Select>
-        <Select value={fDocente} onChange={(_, d) => setFDocente(d.value)} style={{ minWidth: '200px' }}>
-          <option value="">Todos los docentes</option>
-          {opciones.teachers.map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
         <Select value={fDimension} onChange={(_, d) => setFDimension(d.value)} style={{ minWidth: '190px' }}>
           <option value="">Todas las dimensiones</option>

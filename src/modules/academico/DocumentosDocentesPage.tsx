@@ -9,6 +9,8 @@ import { dataService } from '../../services/dataService'
 import { useCollection } from '../../hooks/useCollection'
 import { uploadDocenteFile, deleteDocenteFile, docenteFolder } from '../../services/docenteDocs'
 import { dimensionesDeCategoria } from '../../services/docenteDocsTags'
+import { ANIOS_ESCOLARES } from '../../services/anioEscolar'
+import { useAnioVigente } from '../../hooks/useAnioVigente'
 import { graphErrorMessage } from '../../services/graph'
 import { cursoNombre, gradoDe, nivelShort } from '../../utils/academic'
 import { useCoordinationLevel } from '../coordinacion/useCoordinationLevel'
@@ -17,8 +19,6 @@ import type { DocenteDocumento } from '../../types'
 
 const MANAGER_ROLES = ['admin', 'coordinacion', 'tecnologia']
 const ALL_LEVELS = ['Inicial', 'Primaria', 'Secundaria']
-
-const ANIO_TODOS = '2026-2027'
 
 const CATEGORIAS = [...new Set([
   'General',
@@ -99,8 +99,9 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const fileRef = useRef<HTMLInputElement>(null)
   const coord = useCoordinationLevel()
   const [nivel, setNivel] = useState<string>(embeddedLevel ?? 'Inicial')
+  const [anioVigente, cambiarAnioVigente] = useAnioVigente()
 
-  const [fYear, setFYear] = useState('')
+  const [fYear, setFYear] = useState(anioVigente)
   const [fCourse, setFCourse] = useState('')
   const [fSubject, setFSubject] = useState('')
   const [fOwner, setFOwner] = useState('')
@@ -117,16 +118,19 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
   const [selCategoria, setSelCategoria] = useState('General')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    setFYear(anioVigente)
+  }, [anioVigente])
+
   const years = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>([...ANIOS_ESCOLARES, anioVigente])
     for (const p of periods) {
-      const m = (p.name ?? '').match(/(20\d{2})\s*[-–]\s*(20\d{2})/)
+      const m = (p.name ?? '').match(/(20\d{2})\s*[-–—]\s*(20\d{2})/)
       if (m) set.add(`${m[1]}-${m[2]}`)
     }
-    if (!set.size) ['2024-2025', '2025-2026', '2026-2027', '2027-2028', '2028-2029', '2029-2030'].forEach((y) => set.add(y))
     for (const d of analisisDocs) for (const y of d.anios ?? []) { if (y) set.add(y) }
     return [...set].sort()
-  }, [periods, analisisDocs])
+  }, [periods, analisisDocs, anioVigente])
 
   const courses = useMemo(() => {
     const set = new Set<string>()
@@ -162,8 +166,8 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         id: a.id,
         ownerId: best?.id ?? `analisis-${a.id}`,
         ownerName: best?.fullName ?? a.docente,
-        year: a.anios?.[1] ?? a.anios?.[0] ?? '2026-2027',
-        years: a.anios && a.anios.length ? a.anios : ['2026-2027'],
+        year: anioVigente,
+        years: [anioVigente],
         nivel: a.nivel || 'Secundaria',
         course: a.gradosTexto ? `${a.gradosTexto} · ${a.nivel || 'Secundaria'}` : '',
         grados: a.grados ?? [],
@@ -182,7 +186,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
         updatedAt: '',
       }
     })
-  }, [analisisDocs, teachers])
+  }, [analisisDocs, teachers, anioVigente])
 
   const courseLevel = useMemo(() => {
     const m = new Map<string, string>()
@@ -250,7 +254,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
     const normSubj = (s: string) => s.trim().toLowerCase()
     const selectedGrade = fCourse ? courseGrade.get(fCourse) : undefined
     return visibles
-      .filter((d) => !fYear || fYear === ANIO_TODOS || d.year === fYear || (d.years ?? []).includes(fYear))
+      .filter((d) => !fYear || fYear === anioVigente || d.year === fYear || (d.years ?? []).includes(fYear))
       .filter((d) => !fCourse || d.course === fCourse || (d.origen === 'analisis' && selectedGrade != null && (d.grados ?? []).includes(selectedGrade)))
       .filter((d) => !fSubject || normSubj(d.subject) === normSubj(fSubject) || (d.asignaturas ?? []).some((s) => normSubj(s) === normSubj(fSubject)))
       .filter((d) => !fCategoria || (d.categoria ?? 'General') === fCategoria || (d.categorias ?? []).includes(fCategoria))
@@ -258,7 +262,7 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
       .filter((d) => !query || `${d.fileName} ${d.ownerName} ${d.course} ${d.subject} ${d.categoria ?? ''} ${(d.categorias ?? []).join(' ')}`.toLowerCase().includes(query))
       .slice()
       .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
-  }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q, courseGrade])
+  }, [visibles, fYear, fCourse, fSubject, fCategoria, fOwner, q, courseGrade, anioVigente])
 
   const canEdit = (d: DocenteDocumento) => d.origen !== 'analisis' && (isManager || d.ownerId === myId)
   const puedeSubir = !!fYear && !!fCourse && !!fSubject && !!fCategoria
@@ -393,10 +397,22 @@ export function DocumentosDocentesPage({ embeddedLevel }: { embeddedLevel?: 'Ini
       </div>
 
       <div className={styles.filters}>
-        <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '150px' }}>
-          <option value="">Todos los años</option>
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        <Select value={fYear} onChange={(_, d) => setFYear(d.value)} style={{ minWidth: '180px' }}>
+          {years.map((y) => <option key={y} value={y}>{y}{y === anioVigente ? ' (Vigente)' : ''}</option>)}
         </Select>
+        {isManager && (
+          <>
+            <Text size={200} style={{ alignSelf: 'center', color: 'var(--texto-suave)' }}>Año vigente</Text>
+            <Select
+              value={anioVigente}
+              onChange={(_, d) => { cambiarAnioVigente(d.value); setFYear(d.value) }}
+              style={{ minWidth: '150px' }}
+              aria-label="Cambiar año escolar vigente"
+            >
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </Select>
+          </>
+        )}
         <Select value={fCourse} onChange={(_, d) => setFCourse(d.value)} style={{ minWidth: '200px' }}>
           <option value="">Todos los cursos</option>
           {courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}
