@@ -19,6 +19,7 @@ import { EncuentroDetail } from '../modules/encuentros/EncuentroDetail'
 import { Comunicados } from '../modules/dashboard/Comunicados'
 import { ChatPage } from '../modules/chat/ChatPage'
 import { CopilotPage } from '../modules/copilot/CopilotPage'
+import { AuditoriaCoordinacionPage } from '../modules/coordinacion/auditoria/AuditoriaCoordinacionPage'
 import {
   HomeRegular,
   VideoPersonRegular,
@@ -26,11 +27,13 @@ import {
   ChatRegular,
   SparkleRegular,
   VideoRegular,
+  ClipboardTaskRegular,
 } from '@fluentui/react-icons'
 
 const NAV: NavItem[] = [
   { to: '/docentes', label: 'Inicio', icon: <HomeRegular />, end: true, group: 'General' },
   { to: '/docentes/aulas', label: 'Aulas Virtuales', icon: <VideoRegular />, group: 'Académico' },
+  { to: '/docentes/auditoria-pedagogica', label: 'Mi acompañamiento pedagógico', icon: <ClipboardTaskRegular />, group: 'Académico' },
   { to: '/docentes/encuentros', label: 'Encuentros Virtuales', icon: <VideoPersonRegular />, group: 'Comunidad' },
   { to: '/docentes/comunicados', label: 'Comunicados', icon: <MegaphoneRegular />, group: 'Comunidad' },
   { to: '/docentes/chat', label: 'Mensajería', icon: <ChatRegular />, group: 'Comunidad' },
@@ -43,6 +46,7 @@ export function DocentesPortal() {
       <Route element={<AppShell nav={NAV} />}>
         <Route index element={<DocenteDashboard />} />
         <Route path="aulas" element={<MisAulasPage />} />
+        <Route path="auditoria-pedagogica" element={<AuditoriaCoordinacionPage />} />
         <Route path="registro-grado" element={<MiRegistroGradoPage />} />
         <Route path="corregir-examen" element={<Navigate to="/docentes/aulas" replace />} />
         <Route path="documentos" element={<Navigate to="/docentes/aulas?vista=docentes" replace />} />
