@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { Button, Card, Input, Select, Spinner, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text, Textarea, Tooltip, useToastController, makeStyles } from '@fluentui/react-components'
 import { AddRegular, DeleteRegular, ImageRegular, ArrowUploadRegular, SaveRegular, BookOpenRegular, SparkleRegular, ArrowDownloadRegular, ArrowRightRegular, EditRegular, ChevronDownRegular, ChevronRightRegular } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
@@ -13,10 +13,9 @@ import { extractPdfText } from '../../services/pdf'
 import { htmlToPdfBlob, downloadPlanPdf } from '../../services/planPdf'
 import { aiChat, parseAiJson } from '../../services/ai'
 import { calificarEntregaActividad } from '../../services/activityAi'
-import { createClassModule } from '../../services/teamsEdu'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
-import { cursoNombre, asignaturaDe, nivelShort } from '../../utils/academic'
+import { cursoNombre, asignaturaDe } from '../../utils/academic'
 import type { CoursePage, CursoActividad, CursoEntrega, CursoLabel, CursoRecurso, CursoRecursoTipo, CursoUnidad, Enrollment, GradeRegister, GradeSection, PlanificacionDinamica, SubjectPlan, TeacherAssignment } from '../../types'
 import { ModalCrearIA } from '../planificador/ModalCrearIA'
 import { planificadorService } from '../planificador/planificadorService'
@@ -78,7 +77,6 @@ export function CursoAsignaturaPage() {
   const styles = useStyles()
   const toaster = useToastController()
   const params = useParams()
-  const navigate = useNavigate()
   const { user, gradeById, subjectById, students, students: allStudents, grades, periods, teacherById } = useApp()
   const pagesCol = useCollection<CoursePage>(dataService.getCoursePages, dataService.saveCoursePage, dataService.deleteCoursePage)
   const enrollmentsCol = useCollection<Enrollment>(dataService.getEnrollments)
@@ -94,7 +92,6 @@ export function CursoAsignaturaPage() {
   const [planEditing, setPlanEditing] = useState(false)
   const [planPreview, setPlanPreview] = useState('')
   const [planPreviewUrl, setPlanPreviewUrl] = useState('')
-  const [creandoModulo, setCreandoModulo] = useState(false)
   const [planesUnidad, setPlanesUnidad] = useState<Record<string, string>>({})
   const [planUnidadId, setPlanUnidadId] = useState<string | null>(null)
   const [informeUnidad, setInformeUnidad] = useState<{ unidadId: string; texto: string } | null>(null)
@@ -541,17 +538,6 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
 
   const courseRecs = grades.filter((g) => cursoNombre(g) === draft.curso)
   const subjectName = subject?.name ?? (gradeRec ? asignaturaDe(gradeRec) : 'Asignatura')
-  const portalBase = window.location.pathname.split('/').filter(Boolean)[0] ?? 'docentes'
-  const nivelGrade = nivelShort(grade?.level ?? '')
-  const minerdNivel = nivelGrade === 'Primaria' ? 'Primario' : nivelGrade === 'Secundaria' ? 'Secundario' : 'Inicial'
-  const abrirDocumentosMinerd = () => {
-    const aulasPath = portalBase === 'administrativo' ? '/administrativo/aulas-curso'
-      : portalBase === 'coordinacion' ? '/coordinacion/aulas'
-      : portalBase === 'tecnologia' ? '/tecnologia/aulas'
-      : `/${portalBase}/aulas`
-    navigate(`${aulasPath}?vista=documentos&nivel=${encodeURIComponent(minerdNivel)}&asignatura=${encodeURIComponent(subjectName)}`)
-  }
-  const teamId = gradeById(gradeId)?.teamId
 
   const calcularNotaUnidad = (u: CursoUnidad, studentId: string): number | null => {
     const filas: { nota: number; peso: number | null }[] = []
@@ -745,24 +731,6 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
   }
 
 
-  /** Crea un módulo en el aula de Teams de la asignatura, nombrado con la asignatura y el curso. */
-  const crearModuloAsignatura = async () => {
-    if (!teamId) {
-      toaster.dispatchToast('La asignatura no tiene un aula de Teams relacionada. Asígnala en Mis Aulas → asignatura.', { intent: 'error' })
-      return
-    }
-    setCreandoModulo(true)
-    try {
-      const nombre = `${subject?.name ?? 'Asignatura'} · ${draft.curso}`
-      const mod = await createClassModule(teamId, nombre, `Módulo de ${subject?.name ?? ''} para el curso ${draft.curso}.`)
-      toaster.dispatchToast(`Módulo creado en Teams: ${mod.displayName || nombre}.`, { intent: 'success' })
-    } catch (error) {
-      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
-    } finally {
-      setCreandoModulo(false)
-    }
-  }
-
   /** Valida los datos necesarios (tema, descripción, registro de grado y modelo). */
   const requisitosUnidad = (u: CursoUnidad): string[] => {
     const faltan: string[] = []
@@ -878,13 +846,7 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
         title={subjectName}
         subtitle={`Aula virtual · ${draft.curso} · Docente: ${docentesMostrar.length ? docentesMostrar.join(', ') : 'Sin docente asignado'} · recursos, actividades, entregas y calificaciones.`}
         actions={editable ? (
-          <>
-            {planesClase.length === 0 && <Button appearance="secondary" icon={<SparkleRegular />} onClick={abrirPlanClase}>Crear planificación del curso</Button>}
-            <Button appearance="secondary" icon={<SparkleRegular />} onClick={() => setPlanIaOpen(true)}>Planificador IA</Button>
-            <Button appearance="secondary" icon={<BookOpenRegular />} onClick={abrirDocumentosMinerd}>Documentos MINERD</Button>
-            <Button appearance="secondary" icon={creandoModulo ? <Spinner size="tiny" /> : <AddRegular />} disabled={creandoModulo} onClick={() => void crearModuloAsignatura()}>{creandoModulo ? 'Creando…' : 'Crear módulo en Teams'}</Button>
-            <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <SaveRegular />} disabled={busy} onClick={() => void guardar()}>Guardar</Button>
-          </>
+          <Button appearance="primary" icon={busy ? <Spinner size="tiny" /> : <SaveRegular />} disabled={busy} onClick={() => void guardar()}>Guardar</Button>
         ) : undefined}
       />
 
