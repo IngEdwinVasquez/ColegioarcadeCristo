@@ -113,6 +113,7 @@ export function CursoAsignaturaPage() {
   const [planIaPrompt, setPlanIaPrompt] = useState('')
   const [planIaMostrarFuentes, setPlanIaMostrarFuentes] = useState(true)
   const [planIaEditando, setPlanIaEditando] = useState(false)
+  const [planIaError, setPlanIaError] = useState('')
   const [subiendoPlanCurso, setSubiendoPlanCurso] = useState(false)
   const [subiendoPlanModelo, setSubiendoPlanModelo] = useState(false)
   const planCursoInputRef = useRef<HTMLInputElement>(null)
@@ -646,12 +647,12 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
       const asignatura = subject?.name ?? 'Asignatura'
       const esp = registro?.especificaciones?.[asignatura] ?? {}
       const modelo = courseRecs.find((g) => g.planTemplateName)
-      const template = (modelo?.planTemplateText ?? courseRecs[0]?.planTemplateText ?? '').slice(0, 8000)
+      const template = (modelo?.planTemplateText ?? courseRecs[0]?.planTemplateText ?? '').slice(0, 5000)
       const fuentesSeleccionadas = opts?.fragmentos ?? []
       const fuentesMinerd = fuentesSeleccionadas.filter((f) => f.origen === 'Documentos MINERD')
       const fuentesDocentes = fuentesSeleccionadas.filter((f) => f.origen === 'Documentos Docentes')
-      const fuentesMinerdTexto = fuentesMinerd.length ? construirTextoFuentes(fuentesMinerd, 18000) : ''
-      const fuentesDocentesTexto = fuentesDocentes.length ? construirTextoFuentes(fuentesDocentes, 16000) : ''
+      const fuentesMinerdTexto = fuentesMinerd.length ? construirTextoFuentes(fuentesMinerd, 9000) : ''
+      const fuentesDocentesTexto = fuentesDocentes.length ? construirTextoFuentes(fuentesDocentes, 7000) : ''
       const promptExtra = (opts?.promptExtra ?? '').trim()
       const centro = registro?.centro
       const regInfo = [
@@ -696,24 +697,54 @@ ${fuentesDocentesTexto ? `FRAGMENTOS DE DOCUMENTOS DOCENTES (información histó
 ${promptExtra ? `PROMPT / INDICACIONES ADICIONALES DEL DOCENTE (prioritarias, aplícalas): ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa el documento modelo "${modelo.planTemplateName}" como referencia de diseño y estructura.` : ''}
 Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el HTML completo del documento (usa <h1>, <h2>, <h3>, <p>, <ul>/<li> y <table>).`
-      const html = await aiChat([
-        { role: 'system', content: 'Asistente curricular MINERD. Devuelve HTML completo.' },
-        { role: 'user', content: prompt },
-      ], { temperature: 0.35, maxTokens: 4000 })
-      const limpioBase = html.replace(/```html?/gi, '').replace(/```/g, '').trim()
-      if (!limpioBase) throw new Error('La IA no devolvió contenido. Revisa la configuración de IA.')
+      setPlanIaError('')
+      const compactPrompt = `Eres docente de República Dominicana (MINERD). Redacta la PLANIFICACIÓN GENERAL DEL CURSO de "${asignatura}" para ${draft.curso}, período ${planForm.periodo}, año escolar ${anioVigente}, en HTML completo con: encabezado institucional, presentación, competencias fundamentales, propósito, tabla de especificación curricular por período (CE, indicadores de logro, contenidos claves), contenidos, estrategias, recursos, evaluación y referencias.
+${promptExtra ? `Indicaciones del docente: ${promptExtra}` : ''}
+${modelo?.planTemplateName ? `Usa como referencia de diseño el documento modelo "${modelo.planTemplateName}".` : 'No hay planificación Modelo: usa el diseño y estructura que mejor se ajusten a los estándares del MINERD para esta asignatura y nivel.'}
+${fuentesMinerdTexto ? `Base normativa/curricular MINERD:\n"""${fuentesMinerdTexto.slice(0, 4500)}"""` : ''}
+${fuentesDocentesTexto ? `Histórico de Documentos Docentes para reflexionar y proponer mejoras:\n"""${fuentesDocentesTexto.slice(0, 3000)}"""` : ''}
+Devuelve SOLO el HTML completo del documento.`
+      const pedirIA = async (userPrompt: string, maxTokens: number) => aiChat([
+        { role: 'system', content: 'Asistente curricular MINERD. Devuelve únicamente HTML completo y válido.' },
+        { role: 'user', content: userPrompt },
+      ], { temperature: 0.3, maxTokens })
+      let primerError: unknown = null
+      let respuesta = ''
+      try {
+        respuesta = await pedirIA(prompt, 3000)
+      } catch (e) {
+        primerError = e
+      }
+      let limpioBase = (respuesta ?? '').replace(/```html?/gi, '').replace(/```/g, '').trim()
+      if (!limpioBase) {
+        try {
+          respuesta = await pedirIA(compactPrompt, 2500)
+          limpioBase = (respuesta ?? '').replace(/```html?/gi, '').replace(/```/g, '').trim()
+        } catch (e2) {
+          throw primerError ?? e2
+        }
+      }
+      if (!limpioBase) throw new Error('La IA no devolvió contenido. Revisa la configuración de IA o reduce los fragmentos seleccionados e inténtalo de nuevo.')
       const fuentesHtml = fuentesSeleccionadas.length
         ? `<h2>Fuentes consultadas</h2><ul>${fuentesSeleccionadas.map((f) => `<li>${escapeHtml(f.origen)} · ${escapeHtml(f.documento)} · ${escapeHtml(f.ubicacion)} · ${escapeHtml(f.etiquetas)}</li>`).join('')}</ul>`
         : ''
       const limpio = fuentesHtml ? `${limpioBase}${fuentesHtml}` : limpioBase
       const titulo = `Planificación del curso · ${asignatura}`
-      const file = new File([await htmlToPdfBlob(limpio, titulo)], `${`Planificacion_${asignatura}_${draft.curso}`.replace(/[^\w.-]+/g, '_')}.pdf`, { type: 'application/pdf' })
-      const ref = await uploadAndShare('Planificaciones', file)
+      let planUrl = ''
+      let planRef = ''
+      try {
+        const file = new File([await htmlToPdfBlob(limpio, titulo)], `${`Planificacion_${asignatura}_${draft.curso}`.replace(/[^\w.-]+/g, '_')}.pdf`, { type: 'application/pdf' })
+        const ref = await uploadAndShare('Planificaciones', file)
+        planUrl = ref.webUrl
+        planRef = ref.id
+      } catch {
+        /* Si falla la subida del PDF, la planificación se conserva y se muestra en HTML. */
+      }
       const planRec: SubjectPlan = {
         id: planEditId ?? genId('plan'),
         titulo,
-        url: ref.webUrl,
-        ref: ref.id,
+        url: planUrl,
+        ref: planRef,
         html: limpio,
         source: 'ia',
         fecha: new Date().toISOString(),
@@ -724,14 +755,16 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
         await gradesCol.refresh()
       }
       setPlanEditId(planRec.id)
-      setPlanEditUrl(ref.webUrl)
+      setPlanEditUrl(planUrl)
       setPlanEditing(true)
       setPlanPreview(limpio)
       setPlanPreviewUrl('')
-      setPlanDoc({ url: ref.webUrl, modulo: 'Planificación del curso guardada.' })
+      setPlanDoc({ url: planUrl, modulo: planUrl ? 'Planificación del curso guardada.' : 'Planificación generada y guardada en la plataforma (sin PDF en OneDrive).' })
       toaster.dispatchToast('Planificación del curso generada. Ya está disponible para ver y descargar.', { intent: 'success' })
     } catch (error) {
-      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
+      const msg = error instanceof Error ? error.message : graphErrorMessage(error)
+      setPlanIaError(msg)
+      toaster.dispatchToast(msg, { intent: 'error' })
     } finally {
       setPlanBusy(false)
     }
@@ -1482,6 +1515,14 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
             </Text>
             {planIaBusqueda ? <Spinner size="small" label="Buscando fragmentos…" /> : <Text size={200} block>Fragmentos encontrados: <strong>{planIaFuentes.length}</strong> · Seleccionados: <strong>{planIaFuentes.filter((f) => planIaMantener[f.id] !== false).length}</strong></Text>}
           </div>
+
+          {planIaError && (
+            <div style={{ background: '#FDF1F0', border: '1px solid #F1BDB8', borderRadius: '8px', padding: '10px 12px' }}>
+              <Text weight="semibold" size={200} block style={{ color: '#B42318' }}>No se pudo generar la planificación</Text>
+              <Text size={200} block style={{ color: '#B42318' }}>{planIaError}</Text>
+              <Text size={100} block style={{ color: '#B42318', marginTop: '4px' }}>Puedes intentarlo de nuevo con “Rehacer planificación con IA”, reducir los fragmentos seleccionados o ajustar el prompt.</Text>
+            </div>
+          )}
 
           {planPreview || planPreviewUrl ? (
             <div>
