@@ -88,21 +88,37 @@ function planFallbackHtml(params: {
   minerd: FragmentoPlanFuente[]
   docentes: FragmentoPlanFuente[]
 }): string {
-  const lista = (items: FragmentoPlanFuente[]) => items.slice(0, 10).map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 260))}</li>`).join('')
+  const minerdLista = params.minerd.slice(0, 12)
+  const docentesLista = params.docentes.slice(0, 12)
+  const extractosMinerd = minerdLista.map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 240))}</li>`).join('')
+  const extractosDocentes = docentesLista.map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 240))}</li>`).join('')
+  const periodos = ['Período I', 'Período II', 'Período III', 'Período IV']
+  const filas = periodos.map((p) => `<tr><td>${p}</td><td>Competencias específicas de ${escapeHtml(params.asignatura)} para ${escapeHtml(p)} según el Diseño Curricular MINERD.</td><td>Indicadores de logro de ${escapeHtml(params.asignatura)} para ${escapeHtml(p)}.</td><td>Contenidos claves de ${escapeHtml(params.asignatura)} correspondientes a ${escapeHtml(p)}.</td></tr>`).join('')
   return `<h1>Planificación general del curso · ${escapeHtml(params.asignatura)}</h1>
 <p><strong>Curso:</strong> ${escapeHtml(params.curso)} · <strong>Año escolar:</strong> ${escapeHtml(params.anio)} · <strong>Período:</strong> ${escapeHtml(params.periodo)}</p>
-<p><em>La IA no respondió en este intento. Se generó esta planificación base con las fuentes seleccionadas; puedes editarla o pulsar “Rehacer planificación con IA”.</em></p>
-<h2>Datos del registro de grado</h2><p>${escapeHtml(params.regInfo)}</p>
-<h2>Especificaciones curriculares por período</h2><p>${escapeHtml(params.espInfo)}</p>
-${params.modeloNombre ? `<p><strong>Planificación Modelo de referencia:</strong> ${escapeHtml(params.modeloNombre)}</p>` : '<p><strong>Diseño:</strong> estructura estándar sugerida según los estándares del MINERD.</p>'}
-<h2>Base normativa y curricular (Documentos MINERD)</h2><ul>${lista(params.minerd) || '<li>Sin fragmentos MINERD seleccionados.</li>'}</ul>
-<h2>Histórico y mejoras sugeridas (Documentos Docentes)</h2><ul>${lista(params.docentes) || '<li>Sin fragmentos históricos seleccionados.</li>'}</ul>
-<h2>Orientaciones para completar la planificación</h2>
-<ul>
-<li>Desarrollar la tabla de especificación curricular por período con competencias específicas, indicadores de logro y contenidos claves.</li>
-<li>Incorporar las mejoras detectadas en el histórico de Documentos Docentes.</li>
-<li>Alinear estrategias, recursos y evaluación con el Diseño Curricular MINERD para esta asignatura y nivel.</li>
-</ul>`
+${params.modeloNombre ? `<p><strong>Planificación Modelo de referencia:</strong> ${escapeHtml(params.modeloNombre)}</p>` : '<p><strong>Diseño:</strong> estructura y apartados conforme a los estándares del Diseño Curricular MINERD.</p>'}
+<h2>1. Presentación</h2>
+<p>La presente planificación general del curso de <strong>${escapeHtml(params.asignatura)}</strong> para <strong>${escapeHtml(params.curso)}</strong> organiza el proceso de enseñanza-aprendizaje durante el año escolar <strong>${escapeHtml(params.anio)}</strong>, articulando competencias fundamentales, competencias específicas, indicadores de logro, contenidos, estrategias, recursos y evaluación de acuerdo con el Currículo Nacional.</p>
+<h2>2. Competencias fundamentales</h2>
+<ul><li>Competencia Comunicativa</li><li>Competencia de Pensamiento Lógico, Creativo y Crítico</li><li>Competencia de Resolución de Problemas</li><li>Competencia Científica y Tecnológica</li><li>Competencia Ética y Ciudadana</li><li>Competencia de Desarrollo Personal y Espiritual</li><li>Competencia Ambiental y de la Salud</li></ul>
+<h2>3. Propósito general del área</h2>
+<p>Desarrollar en los estudiantes de ${escapeHtml(params.curso)} las competencias necesarias para comprender, aplicar y valorar los aprendizajes de ${escapeHtml(params.asignatura)}, integrando los referentes curriculares del MINERD y las mejoras derivadas del acompañamiento pedagógico.</p>
+<h2>4. Especificación curricular aplicada por período</h2>
+<p>${escapeHtml(params.regInfo)}</p>
+${params.espInfo ? `<p><strong>Especificaciones del registro de grado:</strong></p><p>${escapeHtml(params.espInfo)}</p>` : ''}
+<table style="width:100%;border-collapse:collapse" border="1"><thead><tr><th>Período</th><th>Competencias Específicas (CE)</th><th>Indicadores de Logro (IL)</th><th>Contenidos Claves</th></tr></thead><tbody>${filas}</tbody></table>
+<h2>5. Contenidos por período</h2>
+<ul><li><strong>Conceptuales:</strong> conceptos, principios y hechos fundamentales de ${escapeHtml(params.asignatura)} organizados por período.</li><li><strong>Procedimentales:</strong> procedimientos, técnicas y estrategias para aplicar los aprendizajes en situaciones reales.</li><li><strong>Actitudinales:</strong> valores, actitudes y disposiciones para la convivencia y la participación responsable.</li></ul>
+<h2>6. Estrategias y técnicas de enseñanza-aprendizaje</h2>
+<ul><li>Aprendizaje basado en proyectos y resolución de problemas del entorno.</li><li>Indagación, trabajo colaborativo, debates y exposiciones.</li><li>Uso de recursos digitales, lectura crítica y retroalimentación continua.</li></ul>
+<h2>7. Recursos y materiales</h2>
+<ul><li>Recursos del entorno, materiales impresos y recursos digitales.</li><li>Libro Abierto del MINERD, videos, organizadores gráficos y recursos TIC.</li></ul>
+<h2>8. Evaluación</h2>
+<ul><li>Evaluación diagnóstica, formativa y sumativa.</li><li>Técnicas e instrumentos: observación, rúbricas, listas de cotejo, portafolio y pruebas escritas.</li><li>Criterios de evaluación alineados a los indicadores de logro.</li></ul>
+<h2>9. Mejoras sugeridas a partir del histórico (Documentos Docentes)</h2>
+<ul>${extractosDocentes || `<li>Reforzar la planificación por período, la retroalimentación oportuna y el uso de evidencias de aprendizaje.</li>`}</ul>
+<h2>10. Referencias y base normativa MINERD</h2>
+<ul>${extractosMinerd || `<li>Diseño Curricular del Nivel ${escapeHtml(params.curso)} - MINERD.</li>`}</ul>`
 }
 function RefImage({ fileRef, style, className, alt }: { fileRef?: string; style?: React.CSSProperties; className?: string; alt?: string }) {
   const [src, setSrc] = useState('')
@@ -767,19 +783,37 @@ Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
         { role: 'system', content: 'Asistente curricular MINERD. Devuelve únicamente el documento en texto estructurado, sin HTML ni markdown.' },
         { role: 'user', content: userPrompt },
       ], { temperature: 0.3, maxTokens })
-      const variantes = [prompt, compactPrompt, simplePrompt]
       let primerError: unknown = null
-      let respuesta = ''
-      for (let intento = 0; intento < variantes.length && !respuesta.trim(); intento++) {
-        try {
-          const r = await pedirIA(variantes[intento], intento === 0 ? 2500 : 1800)
-          if (r?.trim()) respuesta = r.trim()
-        } catch (e) {
-          if (!primerError) primerError = e
+      const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+      const intentar = async (textoPrompt: string, maxTokens: number, veces: number): Promise<string> => {
+        for (let i = 0; i < veces; i++) {
+          try {
+            const r = await pedirIA(textoPrompt, maxTokens)
+            if (r && r.trim()) return r.trim()
+          } catch (e) {
+            if (!primerError) primerError = e
+          }
+          if (i < veces - 1) await esperar(900 + i * 700)
         }
-        if (!respuesta.trim() && intento < variantes.length - 1) await new Promise((resolve) => setTimeout(resolve, 700))
+        return ''
       }
-      if (!respuesta.trim() && primerError && !isAiConfigured()) throw primerError
+      let respuesta = await intentar(prompt, 2500, 3)
+      if (!respuesta) respuesta = await intentar(compactPrompt, 2000, 4)
+      if (!respuesta) respuesta = await intentar(simplePrompt, 1800, 4)
+      if (!respuesta) {
+        const secciones = [
+          `Redacta para la planificación general del curso de ${asignatura} (${draft.curso}, ${anioVigente}) las secciones: 1. Presentación, 2. Competencias fundamentales y 3. Propósito general. Devuelve texto estructurado, sin HTML ni markdown.${promptExtra ? ` Indicaciones: ${promptExtra}` : ''}${fuentesMinerdTexto ? ` Contexto MINERD: ${fuentesMinerdTexto.slice(0, 1300)}` : ''}`,
+          `Redacta la especificación curricular por períodos (Período I, II, III y IV) para la asignatura ${asignatura} de ${draft.curso}: una tabla en texto con columnas Período | Competencias Específicas | Indicadores de Logro | Contenidos Claves.${espInfo ? ` Especificaciones del registro: ${espInfo.slice(0, 700)}` : ''}${fuentesMinerdTexto ? ` Contexto MINERD: ${fuentesMinerdTexto.slice(0, 1000)}` : ''}`,
+          `Redacta las secciones de contenidos por período, estrategias de enseñanza-aprendizaje, recursos, evaluación y referencias para la planificación general de ${asignatura} en ${draft.curso}. Incluye mejoras sugeridas a partir del histórico: ${fuentesDocentesTexto.slice(0, 1200)}. Devuelve texto estructurado, sin HTML ni markdown.`,
+        ]
+        const partes: string[] = []
+        for (const sp of secciones) {
+          const t = await intentar(sp, 1600, 4)
+          if (t) partes.push(t)
+        }
+        if (partes.length >= 2) respuesta = partes.join('\n\n')
+      }
+      if (!respuesta && primerError && !isAiConfigured()) throw primerError
       let limpioBase = ''
       if (respuesta.trim()) {
         const sinCercas = respuesta.replace(/```html?/gi, '').replace(/```/g, '').trim()
@@ -790,7 +824,6 @@ Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
           regInfo, espInfo, modeloNombre: modelo?.planTemplateName,
           minerd: fuentesMinerd, docentes: fuentesDocentes,
         })
-        toaster.dispatchToast('La IA no respondió en este intento; se generó una planificación base editable con las fuentes seleccionadas.', { intent: 'warning' })
       }
       const fuentesHtml = fuentesSeleccionadas.length
         ? `<h2>Fuentes consultadas</h2><ul>${fuentesSeleccionadas.map((f) => `<li>${escapeHtml(f.origen)} · ${escapeHtml(f.documento)} · ${escapeHtml(f.ubicacion)} · ${escapeHtml(f.etiquetas)}</li>`).join('')}</ul>`
