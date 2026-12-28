@@ -656,21 +656,64 @@ export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject,
     return todas.filter((a) => cursos.has(a.curso))
   }, [notas, scope, assignmentsCol.items, enrollmentsCol.items, studentById, gradeById])
 
-  const subjectsPorNivel = useMemo(() => {
-    const out: Record<string, string[]> = { Inicial: [], Primario: [], Secundario: [] }
-    for (const a of aulas) {
+  const { subjectsPorNivel, cursosPorNivel, asignaturasPorCurso } = useMemo(() => {
+    const cursos: Record<string, string[]> = { Inicial: [], Primario: [], Secundario: [] }
+    const asigNivel: Record<string, string[]> = { Inicial: [], Primario: [], Secundario: [] }
+    const asigCurso: Record<string, string[]> = {}
+    const lvKey = (a: Aula): 'Inicial' | 'Primario' | 'Secundario' | '' => {
       const lv = normNivel(a.level || a.nivel)
-      const key = lv === 'Primaria' ? 'Primario' : lv === 'Secundaria' ? 'Secundario' : lv === 'Inicial' ? 'Inicial' : ''
-      if (!key) continue
-      for (const g of a.records) {
-        if (!isRealSubject(asignaturaDe(g))) continue
-        const name = asignaturaDe(g).trim()
-        if (name && !out[key].includes(name)) out[key].push(name)
-      }
+      return lv === 'Primaria' ? 'Primario' : lv === 'Secundaria' ? 'Secundario' : lv === 'Inicial' ? 'Inicial' : ''
     }
-    for (const k of Object.keys(out)) out[k].sort((a, b) => a.localeCompare(b, 'es'))
-    return out
-  }, [aulas])
+    const canonAsignatura = (raw: string): string => {
+      const limpio = (raw ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+      if (/^(asignaturas?|areas?)\s+generales?$/.test(limpio) || /^(general|generales)$/.test(limpio)) return 'Asignatura General'
+      return (raw ?? '').trim()
+    }
+    const esGenerica = (name: string) => canonAsignatura(name) === 'Asignatura General'
+    const nombreMateria = (subjectId: string): string => {
+      const s = subjects.find((x) => x.id === subjectId) ?? subjects.find((x) => normAsignatura(x.name) === normAsignatura(subjectId))
+      return s?.name ?? subjectId
+    }
+    const agregarUnico = (arr: string[], raw: string) => {
+      const name = canonAsignatura(raw)
+      if (!name) return
+      const key = normAsignatura(name)
+      if (!arr.some((x) => normAsignatura(x) === key)) arr.push(name)
+    }
+    for (const a of aulas) {
+      const key = lvKey(a)
+      if (!key) continue
+      if (!cursos[key].includes(a.curso)) cursos[key].push(a.curso)
+      const propias: string[] = []
+      for (const g of a.records) agregarUnico(propias, asignaturaDe(g))
+      const gradeIds = new Set(a.records.map((g) => g.id))
+      for (const asg of assignmentsCol.items) {
+        if (!gradeIds.has(asg.gradeId)) continue
+        agregarUnico(propias, nombreMateria(asg.subjectId))
+      }
+      const reales = propias.filter((n) => !esGenerica(n))
+      const finales: string[] = [...reales]
+      if (!reales.length) {
+        // Cursos de Inicial u otros que usan "Asignatura General": mostrar las áreas/materias del catálogo del nivel.
+        const nivelAula = lvKey(a)
+        for (const s of subjects) {
+          const n = s.name?.trim()
+          if (!n || esGenerica(n)) continue
+          if (s.nivel) {
+            const ns = normNivel(s.nivel)
+            if (ns && (ns === 'Primaria' ? 'Primario' : ns === 'Secundaria' ? 'Secundario' : 'Inicial') !== nivelAula) continue
+          }
+          agregarUnico(finales, n)
+        }
+      }
+      if (propias.some(esGenerica)) agregarUnico(finales, 'Asignatura General')
+      asigCurso[a.curso] = finales.sort((x, y) => x.localeCompare(y, 'es'))
+      for (const s of finales) agregarUnico(asigNivel[key], s)
+    }
+    for (const k of Object.keys(cursos)) cursos[k].sort((a, b) => a.localeCompare(b, 'es'))
+    for (const k of Object.keys(asigNivel)) asigNivel[k].sort((a, b) => a.localeCompare(b, 'es'))
+    return { subjectsPorNivel: asigNivel, cursosPorNivel: cursos, asignaturasPorCurso: asigCurso }
+  }, [aulas, assignmentsCol.items, subjects])
 
   const canManage = scope.kind !== 'estudiante'
   const [normalizando, setNormalizando] = useState(false)
@@ -1133,7 +1176,12 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
         </TabList>
       )}
       {puedeDocumentos && vistaAulas === 'documentos' ? (
-        <DocumentosMinerdPage embeddedLevel={docNivelActivo} subjectsByLevel={subjectsPorNivel} />
+        <DocumentosMinerdPage
+          embeddedLevel={docNivelActivo}
+          subjectsByLevel={subjectsPorNivel}
+          coursesByLevel={cursosPorNivel}
+          subjectsByCourse={asignaturasPorCurso}
+        />
       ) : puedeDocumentos && vistaAulas === 'docentes' ? (
         <DocumentosDocentesPage embeddedLevel={nivelDocenteActivo} />
       ) : puedeCarga && vistaAulas === 'carga' ? (
@@ -1208,7 +1256,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
                     onOpenSubject={onOpenSubject}
                     onPlanificarIA={(g) => abrirPlanIA(g)}
                     onPlanificacionAnual={onPlanificacionAnual}
-                    onChanged={() => { void gradesCol.refresh() }}
+                    onChanged={() => { void gradesCol.refresh(); void assignmentsCol.refresh(); void refreshCatalogs() }}
                     puedePaseAsignatura={(g) => !!user?.teacherId && assignmentsCol.items.some((a) => a.teacherId === user.teacherId && a.gradeId === g.id)}
                     onPaseAsignatura={(g) => { setPaseAsig(g); setPaseAsigOpen(true) }}
                     docenteDe={docenteDeAsignatura}
