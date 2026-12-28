@@ -6,7 +6,7 @@ import {
   Badge, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
 } from '@fluentui/react-components'
 import {
-  VideoRegular, ArrowRightRegular, ImageRegular, AddRegular, DeleteRegular, BookOpenRegular, ArrowUploadRegular, SparkleRegular, ArrowDownloadRegular, CheckmarkCircleRegular, EditRegular, PeopleTeamRegular, CalendarTodayRegular,
+  VideoRegular, ArrowRightRegular, ImageRegular, AddRegular, DeleteRegular, BookOpenRegular, ArrowUploadRegular, SparkleRegular, ArrowDownloadRegular, CheckmarkCircleRegular, EditRegular, PeopleTeamRegular,
 } from '@fluentui/react-icons'
 import { PageHeader } from '../../components/shared/PageHeader'
 import { EmptyStateView } from '../../components/shared/EmptyStateView'
@@ -302,12 +302,10 @@ function TeamModal({ record, open, onClose, onSaved }: { record: GradeSection | 
 }
 
 /** Panel de asignaturas de un aula, con acceso y gestión del aula de Teams. */
-export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanificarIA, onPlanificacionAnual, onChanged, puedePaseAsignatura, onPaseAsignatura, docenteDe }: {
+export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onChanged, puedePaseAsignatura, onPaseAsignatura, docenteDe }: {
   subjects: GradeSection[]
   canManage: boolean
   onOpenSubject?: (g: GradeSection) => void
-  onPlanificarIA?: (g: GradeSection) => void
-  onPlanificacionAnual?: () => void
   onChanged: () => void
   puedePaseAsignatura?: (g: GradeSection) => boolean
   onPaseAsignatura?: (g: GradeSection) => void
@@ -439,7 +437,6 @@ export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanif
     <>
       {canManage && (
         <div className={styles.actions} style={{ marginBottom: '10px' }}>
-          {onPlanificacionAnual && <Button appearance="primary" icon={<CalendarTodayRegular />} onClick={onPlanificacionAnual}>Planificación Anual</Button>}
           <Button appearance="secondary" icon={<DeleteRegular />} onClick={() => setDelOpen(true)}>Eliminar asignatura del curso</Button>
           <Button appearance="subtle" icon={<BookOpenRegular />} onClick={() => void abrirLog()}>Movimiento de asignaturas</Button>
           <Text size={200} style={{ color: 'var(--texto-suave)' }}>{subjects.length} asignatura(s)</Text>
@@ -473,7 +470,6 @@ export function AulaSubjectsPanel({ subjects, canManage, onOpenSubject, onPlanif
               ) : (
                 <Text size={200} style={{ color: 'var(--texto-suave)' }}>Sin aula de Teams relacionada.</Text>
               )}
-              {onPlanificarIA && <Button size="small" appearance="secondary" icon={<SparkleRegular />} onClick={() => onPlanificarIA(g)} title={g.classPlans?.length ? 'Planificación del curso creada. Ver, editar o regenerar.' : 'Crear la planificación del curso de esta asignatura'}>{g.classPlans?.length ? 'Ver planificación del curso' : 'Planificación del curso'}</Button>}
               {onOpenSubject && <Button size="small" appearance="outline" icon={<ArrowRightRegular />} onClick={() => onOpenSubject(g)}>Abrir</Button>}
               {onPaseAsignatura && (!puedePaseAsignatura || puedePaseAsignatura(g)) && <Button size="small" appearance="secondary" icon={<CheckmarkCircleRegular />} onClick={() => onPaseAsignatura(g)}>Pase de lista</Button>}
               {canManage && <Button size="small" appearance="secondary" icon={<EditRegular />} onClick={() => abrirEditar(g)}>Editar</Button>}
@@ -588,7 +584,7 @@ type VistaAulas = 'aulas' | 'documentos' | 'docentes' | 'carga'
  * - `docente`: solo las aulas/asignaturas asignadas al docente.
  * - `estudiante`: solo las aulas de los cursos en que está matriculado.
  */
-export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject, onPlanificacionAnual, documentosMinerd = false, cargaHoraria = false }: {
+export function AulasView({ scope, subtitle, pageTitle = 'Aulas', onOpenSubject, documentosMinerd = false, cargaHoraria = false }: {
   scope: AulaScope
   subtitle?: string
   pageTitle?: string
@@ -1081,6 +1077,7 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
     else if (!existente?.html && existente?.ref) downloadFileAsDataUrl(existente.ref).then(setPlanPreviewUrl).catch(() => { /* sin vista previa */ })
     setPlanOpen(true)
   }
+  void abrirPlanIA
 
   /** Convierte una planificación antigua (HTML) a PDF y actualiza el registro. */
   const migrarPlanLegacy = async (p: SubjectPlan) => {
@@ -1254,8 +1251,6 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
                     subjects={seleccion.records}
                     canManage={canManage}
                     onOpenSubject={onOpenSubject}
-                    onPlanificarIA={(g) => abrirPlanIA(g)}
-                    onPlanificacionAnual={onPlanificacionAnual}
                     onChanged={() => { void gradesCol.refresh(); void assignmentsCol.refresh(); void refreshCatalogs() }}
                     puedePaseAsignatura={(g) => !!user?.teacherId && assignmentsCol.items.some((a) => a.teacherId === user.teacherId && a.gradeId === g.id)}
                     onPaseAsignatura={(g) => { setPaseAsig(g); setPaseAsigOpen(true) }}
