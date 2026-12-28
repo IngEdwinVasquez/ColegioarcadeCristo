@@ -11,7 +11,7 @@ import { useCollection } from '../../hooks/useCollection'
 import { uploadFile, uploadAndShare, downloadFileAsDataUrl, getFileDownloadUrl, listFilesInFolder } from '../../services/onedrive'
 import { extractPdfText } from '../../services/pdf'
 import { htmlToPdfBlob, downloadPlanPdf } from '../../services/planPdf'
-import { aiChat, parseAiJson } from '../../services/ai'
+import { aiChat, isAiConfigured, parseAiJson } from '../../services/ai'
 import { calificarEntregaActividad } from '../../services/activityAi'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
@@ -46,6 +46,64 @@ async function resolverRefPlan(titulo: string): Promise<string | null> {
 
 const fileCache = new Map<string, string>()
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c))
+
+/** Convierte la respuesta en texto estructurado de la IA en HTML legible para la vista previa. */
+function textoPlanAHtml(texto: string): string {
+  const inline = (s: string) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  const out: string[] = []
+  let inList = false
+  const closeList = () => { if (inList) { out.push('</ul>'); inList = false } }
+  for (const raw of texto.replace(/\r/g, '').split('\n')) {
+    const line = raw.trim()
+    if (!line) { closeList(); continue }
+    const mdHeading = line.match(/^(#{1,3})\s+(.*)$/)
+    if (mdHeading) {
+      closeList()
+      const level = Math.min(3, mdHeading[1].length) + 1
+      out.push(`<h${level}>${inline(mdHeading[2])}</h${level}>`)
+      continue
+    }
+    const esTitulo = line.length < 150 && /^(?:\d+(?:\.\d+)*[.)]\s*|[IVX]+[.)]\s*)?(?:Per[ií]odo\s+[IVX0-9]+|Presentaci[oó]n|Descripci[oó]n|Competencias|Prop[oó]sito|Contenidos|Estrategias|Recursos|Evaluaci[oó]n|Referencias|Bibliograf[ií]a|Mejoras?|Fortalezas|Diagn[oó]stico)/i.test(line)
+    if (esTitulo) { closeList(); out.push(`<h3>${inline(line)}</h3>`); continue }
+    if (/^[-*•]\s+/.test(line)) {
+      if (!inList) { out.push('<ul>'); inList = true }
+      out.push(`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`)
+      continue
+    }
+    closeList()
+    out.push(`<p>${inline(line)}</p>`)
+  }
+  closeList()
+  return out.join('\n')
+}
+
+function planFallbackHtml(params: {
+  asignatura: string
+  curso: string
+  anio: string
+  periodo: string
+  regInfo: string
+  espInfo: string
+  modeloNombre?: string
+  minerd: FragmentoPlanFuente[]
+  docentes: FragmentoPlanFuente[]
+}): string {
+  const lista = (items: FragmentoPlanFuente[]) => items.slice(0, 10).map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 260))}</li>`).join('')
+  return `<h1>Planificación general del curso · ${escapeHtml(params.asignatura)}</h1>
+<p><strong>Curso:</strong> ${escapeHtml(params.curso)} · <strong>Año escolar:</strong> ${escapeHtml(params.anio)} · <strong>Período:</strong> ${escapeHtml(params.periodo)}</p>
+<p><em>La IA no respondió en este intento. Se generó esta planificación base con las fuentes seleccionadas; puedes editarla o pulsar “Rehacer planificación con IA”.</em></p>
+<h2>Datos del registro de grado</h2><p>${escapeHtml(params.regInfo)}</p>
+<h2>Especificaciones curriculares por período</h2><p>${escapeHtml(params.espInfo)}</p>
+${params.modeloNombre ? `<p><strong>Planificación Modelo de referencia:</strong> ${escapeHtml(params.modeloNombre)}</p>` : '<p><strong>Diseño:</strong> estructura estándar sugerida según los estándares del MINERD.</p>'}
+<h2>Base normativa y curricular (Documentos MINERD)</h2><ul>${lista(params.minerd) || '<li>Sin fragmentos MINERD seleccionados.</li>'}</ul>
+<h2>Histórico y mejoras sugeridas (Documentos Docentes)</h2><ul>${lista(params.docentes) || '<li>Sin fragmentos históricos seleccionados.</li>'}</ul>
+<h2>Orientaciones para completar la planificación</h2>
+<ul>
+<li>Desarrollar la tabla de especificación curricular por período con competencias específicas, indicadores de logro y contenidos claves.</li>
+<li>Incorporar las mejoras detectadas en el histórico de Documentos Docentes.</li>
+<li>Alinear estrategias, recursos y evaluación con el Diseño Curricular MINERD para esta asignatura y nivel.</li>
+</ul>`
+}
 function RefImage({ fileRef, style, className, alt }: { fileRef?: string; style?: React.CSSProperties; className?: string; alt?: string }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
@@ -679,7 +737,7 @@ Debe contener, en este orden, los siguientes apartados:
 2. Presentación / descripción de la asignatura.
 3. Competencias Fundamentales que se desarrollan.
 4. Propósito general del área/grado en esta asignatura.
-5. ESPECIFICACIÓN CURRICULAR APLICADA POR PERÍODO: una TABLA HTML (<table>) con encabezados "Período", "Competencias Específicas (CE)", "Indicadores de Logro (IL)" y "Contenidos Claves", con una fila por período (Período I, II, III y IV).
+5. ESPECIFICACIÓN CURRICULAR APLICADA POR PERÍODO: una TABLA en texto estructurado (columnas separadas por |) con encabezados "Período", "Competencias Específicas (CE)", "Indicadores de Logro (IL)" y "Contenidos Claves", con una fila por período (Período I, II, III y IV).
 6. Contenidos por período (conceptuales, procedimentales y actitudinales).
 7. Estrategias y técnicas de enseñanza-aprendizaje.
 8. Recursos y materiales.
@@ -696,35 +754,44 @@ ${fuentesMinerdTexto ? `FRAGMENTOS DE DOCUMENTOS MINERD (fuente normativa y curr
 ${fuentesDocentesTexto ? `FRAGMENTOS DE DOCUMENTOS DOCENTES (información histórica de lo realizado hasta el momento en esta asignatura/curso; úsalos como base de reflexión para identificar fortalezas, debilidades y sugerir mejoras concretas que deben quedar incorporadas en esta nueva planificación):\n"""${fuentesDocentesTexto}"""` : ''}
 ${promptExtra ? `PROMPT / INDICACIONES ADICIONALES DEL DOCENTE (prioritarias, aplícalas): ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa el documento modelo "${modelo.planTemplateName}" como referencia de diseño y estructura.` : ''}
-Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el HTML completo del documento (usa <h1>, <h2>, <h3>, <p>, <ul>/<li> y <table>).`
+Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el documento en texto estructurado con títulos numerados, tablas con columnas separadas por | y listas con guiones. No uses HTML ni markdown.`
       setPlanIaError('')
-      const compactPrompt = `Eres docente de República Dominicana (MINERD). Redacta la PLANIFICACIÓN GENERAL DEL CURSO de "${asignatura}" para ${draft.curso}, período ${planForm.periodo}, año escolar ${anioVigente}, en HTML completo con: encabezado institucional, presentación, competencias fundamentales, propósito, tabla de especificación curricular por período (CE, indicadores de logro, contenidos claves), contenidos, estrategias, recursos, evaluación y referencias.
+      const compactPrompt = `Redacta la planificación general del curso de "${asignatura}" para ${draft.curso}, año escolar ${anioVigente}, en texto estructurado con estas secciones: presentación, competencias, tabla por período, contenidos, estrategias, evaluación y referencias.
 ${promptExtra ? `Indicaciones del docente: ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa como referencia de diseño el documento modelo "${modelo.planTemplateName}".` : 'No hay planificación Modelo: usa el diseño y estructura que mejor se ajusten a los estándares del MINERD para esta asignatura y nivel.'}
-${fuentesMinerdTexto ? `Base normativa/curricular MINERD:\n"""${fuentesMinerdTexto.slice(0, 4500)}"""` : ''}
-${fuentesDocentesTexto ? `Histórico de Documentos Docentes para reflexionar y proponer mejoras:\n"""${fuentesDocentesTexto.slice(0, 3000)}"""` : ''}
-Devuelve SOLO el HTML completo del documento.`
+${fuentesMinerdTexto ? `Base normativa/curricular MINERD:\n"""${fuentesMinerdTexto.slice(0, 3500)}"""` : ''}
+${fuentesDocentesTexto ? `Histórico de Documentos Docentes para reflexionar y proponer mejoras:\n"""${fuentesDocentesTexto.slice(0, 2200)}"""` : ''}
+Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
+      const simplePrompt = `Redacta una planificación general del curso de ${asignatura} para ${draft.curso} con estas secciones: presentación, competencias, tabla por período, contenidos, estrategias, evaluación y referencias. Incluye mejoras sugeridas a partir del histórico de Documentos Docentes. Devuelve solo texto estructurado.`
       const pedirIA = async (userPrompt: string, maxTokens: number) => aiChat([
-        { role: 'system', content: 'Asistente curricular MINERD. Devuelve únicamente HTML completo y válido.' },
+        { role: 'system', content: 'Asistente curricular MINERD. Devuelve únicamente el documento en texto estructurado, sin HTML ni markdown.' },
         { role: 'user', content: userPrompt },
       ], { temperature: 0.3, maxTokens })
+      const variantes = [prompt, compactPrompt, simplePrompt]
       let primerError: unknown = null
       let respuesta = ''
-      try {
-        respuesta = await pedirIA(prompt, 3000)
-      } catch (e) {
-        primerError = e
-      }
-      let limpioBase = (respuesta ?? '').replace(/```html?/gi, '').replace(/```/g, '').trim()
-      if (!limpioBase) {
+      for (let intento = 0; intento < variantes.length && !respuesta.trim(); intento++) {
         try {
-          respuesta = await pedirIA(compactPrompt, 2500)
-          limpioBase = (respuesta ?? '').replace(/```html?/gi, '').replace(/```/g, '').trim()
-        } catch (e2) {
-          throw primerError ?? e2
+          const r = await pedirIA(variantes[intento], intento === 0 ? 2500 : 1800)
+          if (r?.trim()) respuesta = r.trim()
+        } catch (e) {
+          if (!primerError) primerError = e
         }
+        if (!respuesta.trim() && intento < variantes.length - 1) await new Promise((resolve) => setTimeout(resolve, 700))
       }
-      if (!limpioBase) throw new Error('La IA no devolvió contenido. Revisa la configuración de IA o reduce los fragmentos seleccionados e inténtalo de nuevo.')
+      if (!respuesta.trim() && primerError && !isAiConfigured()) throw primerError
+      let limpioBase = ''
+      if (respuesta.trim()) {
+        const sinCercas = respuesta.replace(/```html?/gi, '').replace(/```/g, '').trim()
+        limpioBase = /<h[1-3][\s>]|<table[\s>]|<p[\s>]/i.test(sinCercas) ? sinCercas : textoPlanAHtml(sinCercas)
+      } else {
+        limpioBase = planFallbackHtml({
+          asignatura, curso: draft.curso, anio: anioVigente, periodo: planForm.periodo,
+          regInfo, espInfo, modeloNombre: modelo?.planTemplateName,
+          minerd: fuentesMinerd, docentes: fuentesDocentes,
+        })
+        toaster.dispatchToast('La IA no respondió en este intento; se generó una planificación base editable con las fuentes seleccionadas.', { intent: 'warning' })
+      }
       const fuentesHtml = fuentesSeleccionadas.length
         ? `<h2>Fuentes consultadas</h2><ul>${fuentesSeleccionadas.map((f) => `<li>${escapeHtml(f.origen)} · ${escapeHtml(f.documento)} · ${escapeHtml(f.ubicacion)} · ${escapeHtml(f.etiquetas)}</li>`).join('')}</ul>`
         : ''
