@@ -648,7 +648,10 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
       const modelo = courseRecs.find((g) => g.planTemplateName)
       const template = (modelo?.planTemplateText ?? courseRecs[0]?.planTemplateText ?? '').slice(0, 8000)
       const fuentesSeleccionadas = opts?.fragmentos ?? []
-      const fuentesTexto = fuentesSeleccionadas.length ? construirTextoFuentes(fuentesSeleccionadas) : ''
+      const fuentesMinerd = fuentesSeleccionadas.filter((f) => f.origen === 'Documentos MINERD')
+      const fuentesDocentes = fuentesSeleccionadas.filter((f) => f.origen === 'Documentos Docentes')
+      const fuentesMinerdTexto = fuentesMinerd.length ? construirTextoFuentes(fuentesMinerd, 18000) : ''
+      const fuentesDocentesTexto = fuentesDocentes.length ? construirTextoFuentes(fuentesDocentes, 16000) : ''
       const promptExtra = (opts?.promptExtra ?? '').trim()
       const centro = registro?.centro
       const regInfo = [
@@ -686,9 +689,10 @@ Información del Registro de Grado (úsala como base principal, especialmente la
 ${regInfo}
 Especificaciones curriculares registradas por período:
 ${espInfo}
-${template ? `Estructura de referencia (documento modelo del curso):\n"""${template}"""` : ''}
+${template ? `Estructura de referencia (documento modelo del curso):\n"""${template}"""` : 'No existe una planificación Modelo subida para este curso. Crea la planificación con el diseño y la estructura que mejor se ajusten a los estándares del MINERD para esta asignatura y nivel, siguiendo el Diseño Curricular y los apartados indicados.'}
 ${(draft.planRefDocs ?? []).length ? `Documentos de referencia proporcionados por el docente (úsalos como contenido base):\n${(draft.planRefDocs ?? []).map((d) => `- ${d.name}: ${(d.text ?? '').slice(0, 3000)}`).join('\n')}` : ''}
-${fuentesTexto ? `FRAGMENTOS RECUPERADOS DE DOCUMENTOS MINERD Y DOCUMENTOS DOCENTES para la asignatura "${asignatura}", curso ${draft.curso}, año escolar ${anioVigente} (úsalos como base principal del contenido y cita su procedencia en el documento):\n"""${fuentesTexto}"""` : ''}
+${fuentesMinerdTexto ? `FRAGMENTOS DE DOCUMENTOS MINERD (fuente normativa y curricular prioritaria para la planificación de "${asignatura}", curso ${draft.curso}, año escolar ${anioVigente}; intégralos como base principal y cita su procedencia):\n"""${fuentesMinerdTexto}"""` : ''}
+${fuentesDocentesTexto ? `FRAGMENTOS DE DOCUMENTOS DOCENTES (información histórica de lo realizado hasta el momento en esta asignatura/curso; úsalos como base de reflexión para identificar fortalezas, debilidades y sugerir mejoras concretas que deben quedar incorporadas en esta nueva planificación):\n"""${fuentesDocentesTexto}"""` : ''}
 ${promptExtra ? `PROMPT / INDICACIONES ADICIONALES DEL DOCENTE (prioritarias, aplícalas): ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa el documento modelo "${modelo.planTemplateName}" como referencia de diseño y estructura.` : ''}
 Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el HTML completo del documento (usa <h1>, <h2>, <h3>, <p>, <ul>/<li> y <table>).`
@@ -1474,7 +1478,7 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ background: '#F3F7FB', border: '1px solid var(--borde)', borderRadius: '10px', padding: '10px 12px' }}>
             <Text size={200} block>
-              Se buscaron fragmentos en <strong>Documentos MINERD</strong> y <strong>Documentos Docentes</strong> de todas las categorías relacionados con <strong>{subjectName}</strong>, curso <strong>{draft.curso}</strong>, año <strong>{anioVigente}</strong>.
+              Se buscaron fragmentos en <strong>Documentos MINERD</strong> y <strong>Documentos Docentes</strong> de todas las categorías relacionados con <strong>{subjectName}</strong>, curso <strong>{draft.curso}</strong>, año <strong>{anioVigente}</strong>. Los fragmentos de <strong>Documentos MINERD</strong> son la base normativa y curricular para la planificación; los de <strong>Documentos Docentes</strong> aportan información histórica de lo realizado hasta el momento como base de reflexión para que la IA sugiera mejoras. Si no existe planificación Modelo, la IA usará el diseño que mejor se ajuste a los estándares del MINERD.
             </Text>
             {planIaBusqueda ? <Spinner size="small" label="Buscando fragmentos…" /> : <Text size={200} block>Fragmentos encontrados: <strong>{planIaFuentes.length}</strong> · Seleccionados: <strong>{planIaFuentes.filter((f) => planIaMantener[f.id] !== false).length}</strong></Text>}
           </div>
