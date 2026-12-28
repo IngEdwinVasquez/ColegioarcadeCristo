@@ -233,11 +233,11 @@ export async function buscarFragmentosPlanCurso(params: {
   return out
 }
 
-export function construirTextoFuentes(fragmentos: FragmentoPlanFuente[], maxChars = 26000): string {
+export function construirTextoFuentes(fragmentos: FragmentoPlanFuente[], maxChars = 18000): string {
   const partes: string[] = []
   let total = 0
   for (const f of fragmentos) {
-    const bloque = `[${f.origen} · ${f.documento} · ${f.ubicacion} · ${f.etiquetas}]\n${f.texto.slice(0, 1600)}`
+    const bloque = `[${f.origen} · ${f.documento} · ${f.ubicacion} · ${f.etiquetas}]\n${f.texto.slice(0, 800)}`
     if (total + bloque.length > maxChars) break
     partes.push(bloque)
     total += bloque.length
