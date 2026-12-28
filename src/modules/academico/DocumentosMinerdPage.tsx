@@ -177,6 +177,8 @@ function asignaturasDeNivel(grades: GradeSection[], nivel: string): string[] {
 interface DocumentosMinerdPageProps {
   embeddedLevel?: DocNivel
   subjectsByLevel?: Record<string, string[]>
+  coursesByLevel?: Record<string, string[]>
+  subjectsByCourse?: Record<string, string[]>
 }
 
 const useStyles = makeStyles({
@@ -226,7 +228,7 @@ function FragmentosTable({ items, docById }: { items: MinerdFragment[]; docById:
 }
 
 /** Gestor de documentos curriculares, normativos y de planificación del MINERD. */
-export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: DocumentosMinerdPageProps = {}) {
+export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel, coursesByLevel, subjectsByCourse }: DocumentosMinerdPageProps = {}) {
   const styles = useStyles()
   const toaster = useToastController()
   const { user, grades } = useApp()
@@ -238,6 +240,7 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
 
   const [nivel, setNivel] = useState(initialNivel)
   const [fCat, setFCat] = useState('')
+  const [fCurso, setFCurso] = useState(sp.get('curso') ?? '')
   const [fAsig, setFAsig] = useState(sp.get('asignatura') ?? '')
   const [incluirGenerales, setIncluirGenerales] = useState(false)
   const [q, setQ] = useState('')
@@ -265,6 +268,7 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
     if (embeddedLevel && embeddedLevel !== nivel) {
       setNivel(embeddedLevel)
       setFCat('')
+      setFCurso('')
       setFAsig('')
       setIncluirGenerales(false)
     }
@@ -281,12 +285,32 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
   const fileRef = useRef<HTMLInputElement>(null)
 
   const cats = useMemo(() => [...COMMON_CATS, ...(LEVEL_CATS[nivel] ?? [])], [nivel])
+  const cursosList = useMemo(
+    () => [...new Set(coursesByLevel?.[nivel] ?? [])].sort((a, b) => a.localeCompare(b, 'es')),
+    [coursesByLevel, nivel],
+  )
   const subjectsList = useMemo(() => {
-    const names = subjectsByLevel?.[nivel] ?? asignaturasDeNivel(grades, nivel)
-    const set = new Set<string>(['General'])
-    for (const s of names) { if (s?.trim()) set.add(s.trim()) }
-    return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-  }, [subjectsByLevel, grades, nivel])
+    const names = fCurso ? (subjectsByCourse?.[fCurso] ?? []) : (subjectsByLevel?.[nivel] ?? asignaturasDeNivel(grades, nivel))
+    const map = new Map<string, string>()
+    map.set('general', 'General')
+    for (const raw of names) {
+      const s = raw?.trim()
+      if (!s) continue
+      const norm = normalizeTxt(s).replace(/\s+/g, ' ').trim()
+      const clean = /^(asignaturas?|areas?)\s+generales?$/.test(norm) ? 'Asignatura General' : s
+      const key = normalizeTxt(clean).replace(/\s+/g, ' ').trim()
+      if (!map.has(key)) map.set(key, clean)
+    }
+    return [...map.values()].sort((a, b) => a.localeCompare(b, 'es'))
+  }, [fCurso, subjectsByCourse, subjectsByLevel, grades, nivel])
+
+  useEffect(() => {
+    if (fCurso && cursosList.length > 0 && !cursosList.includes(fCurso)) {
+      setFCurso('')
+      setFAsig('')
+      setIncluirGenerales(false)
+    }
+  }, [cursosList, fCurso])
 
   useEffect(() => {
     if (fAsig && subjectsList.length > 1 && !subjectsList.includes(fAsig)) {
@@ -302,17 +326,29 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
     [docsCol.items, hiddenIds],
   )
 
+  const courseSubjectsSet = useMemo(
+    () => new Set((fCurso ? (subjectsByCourse?.[fCurso] ?? []) : []).map((s) => normalizeTxt(s.trim()))),
+    [fCurso, subjectsByCourse],
+  )
+  const coincideCursoDoc = (d: MinerdDoc): boolean => {
+    if (!fCurso || fAsig) return true
+    if (d.nivel === 'Comunes' || d.asignatura === 'General' || (d.asignaturas ?? []).includes('General')) return true
+    const names = [d.asignatura, ...(d.asignaturas ?? [])].filter((x): x is string => !!x)
+    return names.some((a) => courseSubjectsSet.has(normalizeTxt(a)))
+  }
+
   const docsFiltrados = useMemo(() => {
     const query = q.trim().toLowerCase()
     return allDocs
       .filter((d) => d.nivel === nivel || d.nivel === 'Comunes')
+      .filter((d) => coincideCursoDoc(d))
       .filter((d) => !fCat || d.categoria === fCat)
       .filter((d) => !query || `${d.title} ${d.fileName} ${d.asignatura} ${catLabel(d.nivel === 'Comunes' ? nivel : d.nivel, d.categoria)}`.toLowerCase().includes(query))
-  }, [allDocs, nivel, fCat, q])
+  }, [allDocs, nivel, fCat, fCurso, fAsig, courseSubjectsSet, q])
 
   const docsAmbito = useMemo(
-    () => allDocs.filter((d) => (d.nivel === nivel || d.nivel === 'Comunes') && (!fCat || d.categoria === fCat)),
-    [allDocs, nivel, fCat],
+    () => allDocs.filter((d) => (d.nivel === nivel || d.nivel === 'Comunes') && coincideCursoDoc(d) && (!fCat || d.categoria === fCat)),
+    [allDocs, nivel, fCat, fCurso, fAsig, courseSubjectsSet],
   )
   const docById = useMemo(() => new Map(allDocs.map((d) => [d.id, d])), [allDocs])
   const uploadedFragments = useMemo(() => {
@@ -559,7 +595,7 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
       )}
 
       <div className={styles.hint}>
-        Elige una asignatura para ver primero sus fragmentos; al marcar «Incluir generales» se muestran al final los fragmentos generales. Para ver documentos completos y poder subir un documento, selecciona «Todas las asignaturas» y una categoría.
+        Elige un curso o aula para ver solo sus asignaturas; al cambiar el curso, la lista de asignaturas se actualiza. Elige una asignatura para ver primero sus fragmentos; al marcar «Incluir generales» se muestran al final los fragmentos generales. Para ver documentos completos y poder subir un documento, selecciona «Todas las asignaturas» y una categoría.
       </div>
 
       {hiddenRecords.length > 0 && (
@@ -571,7 +607,16 @@ export function DocumentosMinerdPage({ embeddedLevel, subjectsByLevel }: Documen
       )}
 
       <div className={styles.filters}>
-        <Select value={fAsig} onChange={(_, d) => { setFAsig(d.value); setIncluirGenerales(false) }} style={{ minWidth: '240px' }}>
+        <Select
+          value={fCurso}
+          onChange={(_, d) => { setFCurso(d.value); setFAsig(''); setIncluirGenerales(false) }}
+          style={{ minWidth: '230px' }}
+          aria-label="Curso o Aula"
+        >
+          <option value="">Todos los cursos / aulas</option>
+          {cursosList.map((c) => <option key={c} value={c}>{c}</option>)}
+        </Select>
+        <Select value={fAsig} onChange={(_, d) => { setFAsig(d.value); setIncluirGenerales(false) }} style={{ minWidth: '240px' }} aria-label="Asignatura">
           <option value="">Todas las asignaturas</option>
           {subjectsList.filter((s) => s !== 'General').map((s) => <option key={s} value={s}>{s}</option>)}
         </Select>
