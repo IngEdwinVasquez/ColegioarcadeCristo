@@ -15,7 +15,9 @@ import { aiChat, parseAiJson } from '../../services/ai'
 import { calificarEntregaActividad } from '../../services/activityAi'
 import { graphErrorMessage } from '../../services/graph'
 import { genId, todayIso } from '../../utils/helpers'
-import { cursoNombre, asignaturaDe } from '../../utils/academic'
+import { cursoNombre, asignaturaDe, nivelShort } from '../../utils/academic'
+import { useAnioVigente } from '../../hooks/useAnioVigente'
+import { buscarFragmentosPlanCurso, construirTextoFuentes, type FragmentoPlanFuente } from '../../services/planCursoIa'
 import type { CoursePage, CursoActividad, CursoEntrega, CursoLabel, CursoRecurso, CursoRecursoTipo, CursoUnidad, Enrollment, GradeRegister, GradeSection, PlanificacionDinamica, SubjectPlan, TeacherAssignment } from '../../types'
 import { ModalCrearIA } from '../planificador/ModalCrearIA'
 import { planificadorService } from '../planificador/planificadorService'
@@ -43,6 +45,7 @@ async function resolverRefPlan(titulo: string): Promise<string | null> {
 }
 
 const fileCache = new Map<string, string>()
+const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c))
 function RefImage({ fileRef, style, className, alt }: { fileRef?: string; style?: React.CSSProperties; className?: string; alt?: string }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
@@ -77,7 +80,7 @@ export function CursoAsignaturaPage() {
   const styles = useStyles()
   const toaster = useToastController()
   const params = useParams()
-  const { user, gradeById, subjectById, students, students: allStudents, grades, periods, teacherById } = useApp()
+  const { user, gradeById, subjectById, students, students: allStudents, grades, periods, teacherById, refreshCatalogs } = useApp()
   const pagesCol = useCollection<CoursePage>(dataService.getCoursePages, dataService.saveCoursePage, dataService.deleteCoursePage)
   const enrollmentsCol = useCollection<Enrollment>(dataService.getEnrollments)
   const registrosCol = useCollection<GradeRegister>(dataService.getGradeRegisters)
@@ -102,6 +105,18 @@ export function CursoAsignaturaPage() {
   const [refDocsBusy, setRefDocsBusy] = useState(false)
   const refDocsInput = useRef<HTMLInputElement>(null)
   const [planForm, setPlanForm] = useState({ periodo: 'Año escolar completo (Períodos I, II, III y IV)', observaciones: '' })
+  const [anioVigente] = useAnioVigente()
+  const [planIaWorkflowOpen, setPlanIaWorkflowOpen] = useState(false)
+  const [planIaBusqueda, setPlanIaBusqueda] = useState(false)
+  const [planIaFuentes, setPlanIaFuentes] = useState<FragmentoPlanFuente[]>([])
+  const [planIaMantener, setPlanIaMantener] = useState<Record<string, boolean>>({})
+  const [planIaPrompt, setPlanIaPrompt] = useState('')
+  const [planIaMostrarFuentes, setPlanIaMostrarFuentes] = useState(true)
+  const [planIaEditando, setPlanIaEditando] = useState(false)
+  const [subiendoPlanCurso, setSubiendoPlanCurso] = useState(false)
+  const [subiendoPlanModelo, setSubiendoPlanModelo] = useState(false)
+  const planCursoInputRef = useRef<HTMLInputElement>(null)
+  const planModeloInputRef = useRef<HTMLInputElement>(null)
 
   const gradeId = params.gradeId ?? ''
   const section = decodeURIComponent(params.section ?? '')
@@ -623,7 +638,7 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
   }
 
   /** Genera la planificación general del curso (asignatura) a partir del Registro de Grado. */
-  const generarPlanCurso = async () => {
+  const generarPlanCurso = async (opts?: { fragmentos?: FragmentoPlanFuente[]; promptExtra?: string }) => {
     if (!draft) return
     setPlanBusy(true)
     try {
@@ -632,6 +647,9 @@ Planificación:\n${planTexto}${espTexto ? `\nEspecificaciones curriculares: ${es
       const esp = registro?.especificaciones?.[asignatura] ?? {}
       const modelo = courseRecs.find((g) => g.planTemplateName)
       const template = (modelo?.planTemplateText ?? courseRecs[0]?.planTemplateText ?? '').slice(0, 8000)
+      const fuentesSeleccionadas = opts?.fragmentos ?? []
+      const fuentesTexto = fuentesSeleccionadas.length ? construirTextoFuentes(fuentesSeleccionadas) : ''
+      const promptExtra = (opts?.promptExtra ?? '').trim()
       const centro = registro?.centro
       const regInfo = [
         centro?.nombre ? `Centro: ${centro.nombre}` : '',
@@ -670,13 +688,20 @@ Especificaciones curriculares registradas por período:
 ${espInfo}
 ${template ? `Estructura de referencia (documento modelo del curso):\n"""${template}"""` : ''}
 ${(draft.planRefDocs ?? []).length ? `Documentos de referencia proporcionados por el docente (úsalos como contenido base):\n${(draft.planRefDocs ?? []).map((d) => `- ${d.name}: ${(d.text ?? '').slice(0, 3000)}`).join('\n')}` : ''}
+${fuentesTexto ? `FRAGMENTOS RECUPERADOS DE DOCUMENTOS MINERD Y DOCUMENTOS DOCENTES para la asignatura "${asignatura}", curso ${draft.curso}, año escolar ${anioVigente} (úsalos como base principal del contenido y cita su procedencia en el documento):\n"""${fuentesTexto}"""` : ''}
+${promptExtra ? `PROMPT / INDICACIONES ADICIONALES DEL DOCENTE (prioritarias, aplícalas): ${promptExtra}` : ''}
+${modelo?.planTemplateName ? `Usa el documento modelo "${modelo.planTemplateName}" como referencia de diseño y estructura.` : ''}
 Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el HTML completo del documento (usa <h1>, <h2>, <h3>, <p>, <ul>/<li> y <table>).`
       const html = await aiChat([
         { role: 'system', content: 'Asistente curricular MINERD. Devuelve HTML completo.' },
         { role: 'user', content: prompt },
       ], { temperature: 0.35, maxTokens: 4000 })
-      const limpio = html.replace(/```html?/gi, '').replace(/```/g, '').trim()
-      if (!limpio) throw new Error('La IA no devolvió contenido. Revisa la configuración de IA.')
+      const limpioBase = html.replace(/```html?/gi, '').replace(/```/g, '').trim()
+      if (!limpioBase) throw new Error('La IA no devolvió contenido. Revisa la configuración de IA.')
+      const fuentesHtml = fuentesSeleccionadas.length
+        ? `<h2>Fuentes consultadas</h2><ul>${fuentesSeleccionadas.map((f) => `<li>${escapeHtml(f.origen)} · ${escapeHtml(f.documento)} · ${escapeHtml(f.ubicacion)} · ${escapeHtml(f.etiquetas)}</li>`).join('')}</ul>`
+        : ''
+      const limpio = fuentesHtml ? `${limpioBase}${fuentesHtml}` : limpioBase
       const titulo = `Planificación del curso · ${asignatura}`
       const file = new File([await htmlToPdfBlob(limpio, titulo)], `${`Planificacion_${asignatura}_${draft.curso}`.replace(/[^\w.-]+/g, '_')}.pdf`, { type: 'application/pdf' })
       const ref = await uploadAndShare('Planificaciones', file)
@@ -732,6 +757,135 @@ Si falta información, complétala según el Diseño Curricular del MINERD para 
 
 
   /** Valida los datos necesarios (tema, descripción, registro de grado y modelo). */
+  /** Sube la planificación del curso elaborada por el docente. */
+  const subirPlanificacionCurso = async (file: File) => {
+    if (!subjectRecord) return
+    setSubiendoPlanCurso(true)
+    try {
+      let html = ''
+      if (/\.html?$/i.test(file.name) || /html/i.test(file.type)) html = await file.text()
+      else if (/\.txt$/i.test(file.name) || /text\/plain/i.test(file.type)) html = `<pre style="white-space:pre-wrap">${escapeHtml(await file.text())}</pre>`
+      const ref = await uploadAndShare('Planificaciones', file)
+      const rec: SubjectPlan = {
+        id: genId('plan'),
+        titulo: `Planificación del curso · ${subjectName}`,
+        tema: 'Planificación subida por el docente',
+        url: ref.webUrl,
+        ref: ref.id,
+        html,
+        source: 'manual',
+        fecha: new Date().toISOString(),
+      }
+      const previos = subjectRecord.classPlans ?? []
+      await dataService.saveGrade({ ...subjectRecord, classPlans: [rec, ...previos.filter((p) => p.id !== rec.id)] })
+      await gradesCol.refresh()
+      setPlanEditId(rec.id)
+      setPlanEditUrl(ref.webUrl)
+      setPlanEditing(true)
+      setPlanPreview(html)
+      setPlanPreviewUrl('')
+      if (!html) {
+        try { setPlanPreviewUrl(await downloadFileAsDataUrl(ref.id)) } catch { /* se abrirá desde OneDrive */ }
+      }
+      setPlanDoc({ url: ref.webUrl, modulo: 'Planificación del curso subida por el docente.' })
+      setPlanOpen(true)
+      toaster.dispatchToast('Planificación del curso subida correctamente.', { intent: 'success' })
+    } catch (error) {
+      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
+    } finally {
+      setSubiendoPlanCurso(false)
+    }
+  }
+
+  /** Sube el documento modelo de planificación para que la IA respete su diseño. */
+  const subirPlanificacionModelo = async (file: File) => {
+    if (!subjectRecord) return
+    setSubiendoPlanModelo(true)
+    try {
+      let texto = ''
+      if (/\.pdf$/i.test(file.name) || /pdf/i.test(file.type)) {
+        try { texto = (await extractPdfText(file)).slice(0, 18000) } catch { /* sin texto extraíble */ }
+      } else if (/\.(txt|html?|csv|md)$/i.test(file.name) || /text\//i.test(file.type)) {
+        texto = (await file.text()).slice(0, 18000)
+      }
+      const ref = await uploadAndShare('Planificaciones/Modelos', file)
+      const records = courseRecs.length ? courseRecs : [subjectRecord]
+      for (const g of records) {
+        await dataService.saveGrade({ ...g, planTemplateRef: ref.id, planTemplateName: file.name, planTemplateText: texto || g.planTemplateText })
+      }
+      await gradesCol.refresh()
+      await refreshCatalogs()
+      toaster.dispatchToast(`Planificación modelo "${file.name}" guardada. La IA la usará como referencia de diseño.`, { intent: 'success' })
+    } catch (error) {
+      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
+    } finally {
+      setSubiendoPlanModelo(false)
+    }
+  }
+
+  /** Busca fragmentos en Documentos MINERD y Documentos Docentes y abre el flujo de planificación con IA. */
+  const abrirPlanIAWorkflow = async () => {
+    if (!draft) return
+    const existente = planesClase[0]
+    setPlanEditId(existente?.id ?? null)
+    setPlanEditUrl(existente?.url ?? null)
+    setPlanEditing(!!existente)
+    setPlanPreview(existente?.html ?? '')
+    setPlanPreviewUrl('')
+    setPlanIaEditando(false)
+    setPlanIaPrompt('')
+    setPlanIaFuentes([])
+    setPlanIaMantener({})
+    setPlanIaMostrarFuentes(true)
+    setPlanIaWorkflowOpen(true)
+    setPlanIaBusqueda(true)
+    if (existente && !existente.html && existente.ref) {
+      downloadFileAsDataUrl(existente.ref).then(setPlanPreviewUrl).catch(() => { /* sin vista previa */ })
+    }
+    try {
+      const nivel = nivelShort(grade?.level ?? '')
+      const frags = await buscarFragmentosPlanCurso({ asignatura: subjectName, curso: draft.curso, nivel, anio: anioVigente })
+      setPlanIaFuentes(frags)
+      setPlanIaMantener(Object.fromEntries(frags.map((f) => [f.id, true])))
+      if (!frags.length) toaster.dispatchToast('No se encontraron fragmentos relacionados en Documentos MINERD ni en Documentos Docentes para este curso, asignatura y año.', { intent: 'warning' })
+    } catch (error) {
+      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
+    } finally {
+      setPlanIaBusqueda(false)
+    }
+  }
+
+  const guardarEdicionPlanHtml = async () => {
+    if (!subjectRecord || !planPreview.trim()) return
+    setPlanBusy(true)
+    try {
+      const titulo = planesClase[0]?.titulo ?? `Planificación del curso · ${subjectName}`
+      const file = new File([await htmlToPdfBlob(planPreview, titulo)], `${`Planificacion_${subjectName}_${draft?.curso ?? ''}`.replace(/[^\w.-]+/g, '_')}.pdf`, { type: 'application/pdf' })
+      const ref = await uploadAndShare('Planificaciones', file)
+      const rec: SubjectPlan = {
+        id: planEditId ?? planesClase[0]?.id ?? genId('plan'),
+        titulo,
+        url: ref.webUrl,
+        ref: ref.id,
+        html: planPreview,
+        source: planesClase[0]?.source ?? 'ia',
+        fecha: new Date().toISOString(),
+      }
+      const previos = subjectRecord.classPlans ?? []
+      await dataService.saveGrade({ ...subjectRecord, classPlans: [rec, ...previos.filter((p) => p.id !== rec.id)] })
+      await gradesCol.refresh()
+      setPlanEditId(rec.id)
+      setPlanEditUrl(ref.webUrl)
+      setPlanIaEditando(false)
+      setPlanDoc({ url: ref.webUrl, modulo: 'Planificación editada y guardada.' })
+      toaster.dispatchToast('Cambios de la planificación guardados.', { intent: 'success' })
+    } catch (error) {
+      toaster.dispatchToast(graphErrorMessage(error), { intent: 'error' })
+    } finally {
+      setPlanBusy(false)
+    }
+  }
+
   const requisitosUnidad = (u: CursoUnidad): string[] => {
     const faltan: string[] = []
     if (!u.tema?.trim()) faltan.push('el tema de la unidad')
@@ -865,10 +1019,39 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
         </Card>
       )}
 
-      <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(String(d.value))} style={{ marginBottom: '14px' }}>
-        <Tab value="curso">Contenido del curso</Tab>
-        {!isStudent && <Tab value="calificaciones">Registro de calificaciones</Tab>}
-      </TabList>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
+        <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(String(d.value))} style={{ marginBottom: 0 }}>
+          <Tab value="curso">Contenido del curso</Tab>
+          {!isStudent && <Tab value="calificaciones">Registro de calificaciones</Tab>}
+        </TabList>
+        {editable && (
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              ref={planCursoInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
+              style={{ display: 'none' }}
+              onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; if (f) void subirPlanificacionCurso(f) }}
+            />
+            <Button appearance="secondary" icon={subiendoPlanCurso ? <Spinner size="tiny" /> : <ArrowUploadRegular />} disabled={subiendoPlanCurso} onClick={() => planCursoInputRef.current?.click()}>
+              {subiendoPlanCurso ? 'Subiendo…' : 'Subir planificación del curso'}
+            </Button>
+            <input
+              ref={planModeloInputRef}
+              type="file"
+              accept=".pdf,.doc,.docx,.html,.htm,.txt,.jpg,.jpeg,.png"
+              style={{ display: 'none' }}
+              onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; if (f) void subirPlanificacionModelo(f) }}
+            />
+            <Button appearance="secondary" icon={subiendoPlanModelo ? <Spinner size="tiny" /> : <ArrowUploadRegular />} disabled={subiendoPlanModelo} onClick={() => planModeloInputRef.current?.click()}>
+              {subiendoPlanModelo ? 'Subiendo…' : 'Subir planificación Modelo'}
+            </Button>
+            <Button appearance="primary" icon={<SparkleRegular />} disabled={planIaBusqueda || planBusy} onClick={() => void abrirPlanIAWorkflow()}>
+              Planificación del curso con IA
+            </Button>
+          </div>
+        )}
+      </div>
 
       {tab === 'curso' && (
         <>
@@ -1270,6 +1453,102 @@ Incluye una introducción, al menos 3 recursos variando el tipo según la necesi
         )}
         {planesClase.length > 0 && <Text size={200} block style={{ color: 'var(--texto-suave)' }}>La planificación del curso fue realizada. Puedes descargarla, editarla (regenerarla) o eliminarla.</Text>}
         {planDoc && <Text size={200} block style={{ color: 'var(--texto-suave)' }}>{planDoc.modulo}</Text>}
+      </ModalForm>
+
+      <ModalForm
+        open={planIaWorkflowOpen}
+        onOpenChange={(o) => { if (!o) { setPlanIaWorkflowOpen(false); setPlanIaEditando(false) } }}
+        title="Planificación del curso con IA"
+        subtitle={`${subjectName} · ${draft.curso} · Año escolar ${anioVigente} · Fuentes: Documentos MINERD y Documentos Docentes.`}
+        width={960}
+        actions={
+          <>
+            <Button appearance="secondary" onClick={() => { setPlanIaWorkflowOpen(false); setPlanIaEditando(false) }} disabled={planBusy}>Cerrar</Button>
+            {planPreview && <Button appearance="secondary" icon={<ArrowDownloadRegular />} disabled={planBusy} onClick={() => void downloadPlanPdf(planPreview, `Planificación del curso · ${subjectName}`)}>Descargar PDF</Button>}
+            {planPreview && <Button appearance="secondary" onClick={() => setPlanIaEditando((v) => !v)} disabled={planBusy}>{planIaEditando ? 'Ver documento' : 'Editar planificación'}</Button>}
+            {planIaEditando && <Button appearance="secondary" icon={<SaveRegular />} onClick={() => void guardarEdicionPlanHtml()} disabled={planBusy}>{planBusy ? 'Guardando…' : 'Guardar edición'}</Button>}
+            {planesClase.length > 0 && <Button appearance="subtle" icon={<DeleteRegular />} onClick={() => void eliminarPlanCurso()} disabled={planBusy}>Eliminar planificación</Button>}
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ background: '#F3F7FB', border: '1px solid var(--borde)', borderRadius: '10px', padding: '10px 12px' }}>
+            <Text size={200} block>
+              Se buscaron fragmentos en <strong>Documentos MINERD</strong> y <strong>Documentos Docentes</strong> de todas las categorías relacionados con <strong>{subjectName}</strong>, curso <strong>{draft.curso}</strong>, año <strong>{anioVigente}</strong>.
+            </Text>
+            {planIaBusqueda ? <Spinner size="small" label="Buscando fragmentos…" /> : <Text size={200} block>Fragmentos encontrados: <strong>{planIaFuentes.length}</strong> · Seleccionados: <strong>{planIaFuentes.filter((f) => planIaMantener[f.id] !== false).length}</strong></Text>}
+          </div>
+
+          {planPreview || planPreviewUrl ? (
+            <div>
+              <Text weight="semibold" size={400} block>Planificación del curso generada</Text>
+              <Text size={200} block style={{ color: 'var(--texto-suave)', marginBottom: '6px' }}>Haz clic en el documento para verlo; usa los botones para editarlo, descargarlo o eliminarlo.</Text>
+              {planIaEditando ? (
+                <Textarea value={planPreview} onChange={(_, d) => setPlanPreview(d.value)} rows={18} style={{ width: '100%', fontFamily: 'monospace', fontSize: '12px' }} />
+              ) : planPreviewUrl ? (
+                <iframe title="Planificación del curso" sandbox="" src={planPreviewUrl} style={{ width: '100%', height: '360px', border: '1px solid var(--borde)', borderRadius: '10px', background: '#fff' }} />
+              ) : (
+                <div onClick={() => { setPlanIaWorkflowOpen(false); abrirPlanClase() }} style={{ cursor: 'pointer', border: '1px solid var(--borde)', borderRadius: '10px', overflow: 'hidden' }} title="Clic para ver la planificación">
+                  <iframe title="Planificación del curso" sandbox="" srcDoc={planPreview} style={{ width: '100%', height: '340px', border: 0, background: '#fff', pointerEvents: 'none' }} />
+                </div>
+              )}
+              <Text size={100} block style={{ color: 'var(--texto-suave)', marginTop: '4px' }}>{planIaEditando ? 'Edita el HTML del documento y pulsa “Guardar edición”.' : 'Haz clic en el documento para abrir la vista de planificación.'}</Text>
+            </div>
+          ) : (
+            <Text size={200} style={{ color: 'var(--texto-suave)' }}>Aún no hay una planificación creada para esta asignatura. Selecciona los fragmentos, escribe un prompt si lo deseas y pulsa “Crear planificación con IA”.</Text>
+          )}
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <Button size="small" appearance="secondary" onClick={() => setPlanIaMostrarFuentes((v) => !v)}>{planIaMostrarFuentes ? 'Ocultar fragmentos' : `Ver fragmentos (${planIaFuentes.length})`}</Button>
+              {planIaMostrarFuentes && planIaFuentes.length > 0 && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <Button size="small" appearance="subtle" onClick={() => setPlanIaMantener(Object.fromEntries(planIaFuentes.map((f) => [f.id, true])))}>Seleccionar todos</Button>
+                  <Button size="small" appearance="subtle" onClick={() => setPlanIaMantener(Object.fromEntries(planIaFuentes.map((f) => [f.id, false])))}>Desestimar todos</Button>
+                </div>
+              )}
+            </div>
+            {planIaMostrarFuentes && (
+              planIaBusqueda ? <Spinner label="Buscando fragmentos en Documentos MINERD y Documentos Docentes…" /> :
+              planIaFuentes.length === 0 ? <Text size={200} block style={{ color: 'var(--texto-suave)', marginTop: '6px' }}>No se encontraron fragmentos para este curso y asignatura en el año vigente.</Text> : (
+                <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+                  {planIaFuentes.map((f) => (
+                    <label key={f.id} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', border: '1px solid var(--borde)', borderRadius: '8px', padding: '8px 10px', background: planIaMantener[f.id] !== false ? '#F3FBF6' : '#F8FAFC', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={planIaMantener[f.id] !== false} onChange={(e) => setPlanIaMantener((m) => ({ ...m, [f.id]: e.target.checked }))} style={{ marginTop: '3px' }} />
+                      <div style={{ minWidth: 0 }}>
+                        <Text size={200} weight="semibold" block>{f.origen} · {f.documento} · {f.ubicacion}</Text>
+                        <Text size={100} block style={{ color: 'var(--texto-suave)' }}>{f.fecha} · {f.etiquetas}</Text>
+                        <Text size={200} block style={{ marginTop: '4px' }}>{f.texto.slice(0, 420)}{f.texto.length > 420 ? '…' : ''}</Text>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+
+          <FormField label="Prompt / indicaciones para la IA (opcional)" hint="Indica ajustes, enfoque, énfasis o cambios que deseas al crear o rehacer la planificación.">
+            <Textarea value={planIaPrompt} onChange={(_, d) => setPlanIaPrompt(d.value)} rows={3} placeholder="Ej.: enfatiza competencias específicas del período II, incluye evaluación diagnóstica y actividades con recursos del entorno." />
+          </FormField>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+            <Button
+              appearance="primary"
+              icon={planBusy ? <Spinner size="tiny" /> : <SparkleRegular />}
+              disabled={planBusy || planIaBusqueda}
+              onClick={() => {
+                const seleccionados = planIaFuentes.filter((f) => planIaMantener[f.id] !== false)
+                if (planIaFuentes.length > 0 && seleccionados.length === 0) {
+                  toaster.dispatchToast('Selecciona al menos un fragmento para basar la planificación.', { intent: 'error' })
+                  return
+                }
+                void generarPlanCurso({ fragmentos: seleccionados, promptExtra: planIaPrompt })
+              }}
+            >
+              {planBusy ? 'Generando planificación…' : (planPreview || planesClase.length ? 'Rehacer planificación con IA' : 'Crear planificación con IA')}
+            </Button>
+          </div>
+        </div>
       </ModalForm>
 
       <ModalForm

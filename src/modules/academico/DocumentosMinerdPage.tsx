@@ -104,7 +104,7 @@ function subjectOptionForAreas(areas: string[], subjectsList: string[]): string 
   return 'General'
 }
 
-const OFFICIAL_DOCS: MinerdDoc[] = [
+export const OFFICIAL_DOCS: MinerdDoc[] = [
   { id: 'minerd-of-01', nivel: 'Comunes', categoria: '01_normativa_y_evaluacion', asignatura: 'General', title: 'Manual Operativo de Centro Educativo Público', fileName: 'Manual_Operativo_Centro_Educativo_Publico.pdf', webUrl: 'https://www.sismap.gob.do/Educacion/uploads/evidencias/101b-0005809-1002.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
   { id: 'minerd-of-02', nivel: 'Comunes', categoria: '01_normativa_y_evaluacion', asignatura: 'General', title: 'Código de Ética de Centros Educativos', fileName: 'Codigo_de_Etica_Centros_Educativos.pdf', webUrl: 'https://www.ministeriodeeducacion.gob.do/docs/repositorio-de-documentaciones/atAq-codigo-de-etica-centros-educativospdf.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
   { id: 'minerd-of-03', nivel: 'Comunes', categoria: '03_ejes_transversales_y_diversidad', asignatura: 'General', title: 'Naturaleza de las Áreas Curriculares (2020)', fileName: 'Naturaleza_de_las_Areas_Curriculares_2020.pdf', webUrl: 'https://www.ministeriodeeducacion.gob.do/docs/direccion-general-de-curriculo/2fPZ-naturaleza-de-las-areas-curriculares-2020-web-1pdf.pdf', source: 'oficial', createdAt: '', updatedAt: '' },
