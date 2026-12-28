@@ -1,0 +1,2148 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Portal Oficial del Colegio Evang&#xE9;lico Arca de Cristo. Educación cristiana de excelencia académica y principios bíblicos en La Romana, República Dominicana." />
+    <title>Colegio Evang&#xE9;lico Arca de Cristo — Excelencia Acad&#xE9;mica y Valores Cristianos</title>
+
+    <!-- Google Fonts: Inter & Cinzel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Favicon -->
+    <link rel="shortcut icon" href="/image/Arca_logo.png">
+    <link rel="apple-touch-icon" href="/image/Arca_logo.png">
+
+    <style>
+        :root {
+            --navy-deep:     #0c1e38;
+            --navy-dark:     #132b4f;
+            --navy-primary:  #1b3a6b;
+            --navy-light:    #2a528e;
+            --gold-primary:  #cda250;
+            --gold-light:    #e5c378;
+            --gold-subtle:   #fef9ee;
+            --crimson:       #8b152b;
+            --crimson-dark:  #6c0f21;
+            --crimson-light: #b0233e;
+            --bg-light:      #f8fafc;
+            --bg-white:      #ffffff;
+            --text-dark:     #0f172a;
+            --text-muted:    #475569;
+            --text-soft:     #64748b;
+            --border-light:  #e2e8f0;
+            --border-gold:   rgba(205, 162, 80, 0.4);
+            --shadow-subtle: 0 4px 6px -1px rgba(0,0,0,0.06), 0 2px 4px -2px rgba(0,0,0,0.04);
+            --shadow-card:   0 10px 25px -5px rgba(12, 30, 56, 0.08), 0 8px 10px -6px rgba(12, 30, 56, 0.04);
+            --shadow-float:  0 20px 40px -10px rgba(12, 30, 56, 0.2);
+            --radius-md:     12px;
+            --radius-lg:     18px;
+            --radius-pill:   9999px;
+            --transition:    all .25s ease-in-out;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            color: var(--text-dark);
+            background: var(--bg-light);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* ── ADMIN FLOATING BAR ────────────────────────────────── */
+        .admin-banner {
+            background: linear-gradient(90deg, #92400e, #b45309);
+            color: #fef3c7;
+            padding: 0.5rem 1.5rem;
+            font-size: 0.825rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 1100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .admin-banner a {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.25rem 0.75rem;
+            border-radius: var(--radius-pill);
+            text-decoration: none;
+            transition: var(--transition);
+            margin-left: 8px;
+        }
+        .admin-banner a:hover {
+            background: #ffffff;
+            color: #92400e;
+        }
+
+        /* ── TOP ANNOUNCEMENT BAR ──────────────────────────────── */
+        .topbar {
+            background: var(--navy-deep);
+            color: #cbd5e1;
+            font-size: 0.825rem;
+            padding: 0.5rem 1.5rem;
+            border-bottom: 1px solid rgba(205, 162, 80, 0.25);
+        }
+        .topbar-container {
+            max-width: 1240px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .topbar-verse {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--gold-light);
+            font-weight: 500;
+        }
+        .topbar-verse i { color: var(--gold-primary); }
+        .topbar-info {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        .topbar-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #e2e8f0;
+            text-decoration: none;
+            transition: var(--transition);
+        }
+        .topbar-item:hover { color: var(--gold-light); }
+        .topbar-item i { color: var(--gold-primary); font-size: 0.8rem; }
+
+        /* ── MAIN NAVBAR ────────────────────────────────────────── */
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 2px solid var(--gold-primary);
+            box-shadow: var(--shadow-subtle);
+            padding: 0.75rem 1.5rem;
+            transition: var(--transition);
+        }
+        .nav-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.5rem;
+        }
+        .brand-link {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            text-decoration: none;
+            color: var(--navy-dark);
+            flex-shrink: 0;
+            min-width: max-content;
+        }
+        .brand-logo-img {
+            height: 54px;
+            width: 54px;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.15));
+            transition: transform .3s ease;
+            flex-shrink: 0;
+        }
+        .brand-link:hover .brand-logo-img { transform: scale(1.05); }
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .brand-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            letter-spacing: 0.6px;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+        .brand-sub {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: var(--crimson);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            white-space: nowrap;
+            margin-top: 3px;
+        }
+        .nav-menu {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            list-style: none;
+        }
+        .nav-link {
+            text-decoration: none;
+            color: var(--navy-dark);
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0.4rem 0.6rem;
+            border-radius: 6px;
+            transition: var(--transition);
+        }
+        .nav-link:hover {
+            color: var(--crimson);
+            background: rgba(139, 21, 43, 0.05);
+        }
+        .nav-cta-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+        .btn-access {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, var(--crimson), var(--crimson-dark));
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 0.65rem 1.35rem;
+            border-radius: var(--radius-pill);
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(139, 21, 43, 0.28);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: var(--transition);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .btn-access:hover {
+            background: linear-gradient(135deg, var(--crimson-light), var(--crimson));
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(139, 21, 43, 0.4);
+            color: #ffffff;
+        }
+        .btn-portal-hub {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--gold-subtle);
+            color: var(--navy-dark);
+            font-weight: 600;
+            font-size: 0.85rem;
+            padding: 0.55rem 1rem;
+            border-radius: var(--radius-pill);
+            border: 1px solid var(--border-gold);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+        .btn-portal-hub:hover {
+            background: var(--gold-primary);
+            color: #ffffff;
+        }
+
+        /* ── HERO SECTION ───────────────────────────────────────── */
+        .hero {
+            position: relative;
+            background: linear-gradient(135deg, #09172c 0%, #122b52 50%, #1e3f73 100%);
+            color: #ffffff;
+            padding: 4.5rem 1.5rem 5.5rem;
+            overflow: hidden;
+        }
+        .hero-pattern {
+            position: absolute;
+            inset: 0;
+            opacity: 0.07;
+            background-image: radial-gradient(circle at 25px 25px, #ffffff 2%, transparent 0%), radial-gradient(circle at 75px 75px, #ffffff 2%, transparent 0%);
+            background-size: 100px 100px;
+            pointer-events: none;
+        }
+        .hero-overlay {
+            position: absolute;
+            top: -20%; right: -10%;
+            width: 600px; height: 600px;
+            background: radial-gradient(circle, rgba(205, 162, 80, 0.18) 0%, transparent 70%);
+            filter: blur(50px);
+            pointer-events: none;
+        }
+        .hero-container {
+            max-width: 1240px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 2;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 3.5rem;
+            align-items: center;
+        }
+        .hero-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(205, 162, 80, 0.18);
+            border: 1px solid var(--gold-primary);
+            color: var(--gold-light);
+            font-weight: 600;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 0.4rem 1rem;
+            border-radius: var(--radius-pill);
+            margin-bottom: 1.5rem;
+        }
+        .hero-title {
+            font-family: 'Cinzel', serif;
+            font-size: 2.85rem;
+            font-weight: 800;
+            line-height: 1.15;
+            color: #ffffff;
+            margin-bottom: 1rem;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .hero-title span { color: var(--gold-primary); display: block; }
+        .hero-verse-box {
+            background: rgba(255, 255, 255, 0.08);
+            border-left: 4px solid var(--gold-primary);
+            backdrop-filter: blur(10px);
+            padding: 1rem 1.25rem;
+            border-radius: 0 var(--radius-md) var(--radius-md) 0;
+            margin-bottom: 1.75rem;
+            font-style: italic;
+            color: #e2e8f0;
+            font-size: 1rem;
+        }
+        .hero-verse-ref {
+            display: block;
+            margin-top: 6px;
+            font-style: normal;
+            font-weight: 700;
+            color: var(--gold-light);
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+        .hero-desc {
+            font-size: 1.05rem;
+            color: #cbd5e1;
+            margin-bottom: 2rem;
+            max-width: 580px;
+        }
+        .hero-buttons {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .btn-hero-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, var(--gold-primary), #b38435);
+            color: #0c1e38;
+            font-weight: 800;
+            font-size: 1rem;
+            padding: 0.85rem 1.85rem;
+            border-radius: var(--radius-pill);
+            text-decoration: none;
+            box-shadow: 0 8px 24px rgba(205, 162, 80, 0.35);
+            transition: var(--transition);
+        }
+        .btn-hero-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 28px rgba(205, 162, 80, 0.5);
+            background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
+            color: #0c1e38;
+        }
+        .btn-hero-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.85rem 1.6rem;
+            border-radius: var(--radius-pill);
+            border: 1px solid rgba(255,255,255,0.3);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+        .btn-hero-secondary:hover {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            border-color: #ffffff;
+        }
+
+        /* Hero Right Card (Emblem) */
+        .hero-emblem-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(205, 162, 80, 0.35);
+            border-radius: var(--radius-lg);
+            padding: 2.5rem 2rem;
+            text-align: center;
+            box-shadow: var(--shadow-float);
+            backdrop-filter: blur(12px);
+            position: relative;
+        }
+        .emblem-glow {
+            position: absolute;
+            inset: 20%;
+            background: radial-gradient(circle, rgba(205, 162, 80, 0.35) 0%, transparent 70%);
+            filter: blur(30px);
+            pointer-events: none;
+        }
+        .hero-crest-img {
+            height: 170px;
+            width: 170px;
+            object-fit: contain;
+            margin: 0 auto 1.25rem;
+            filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4));
+            position: relative;
+            z-index: 2;
+        }
+        .hero-emblem-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 0.4rem;
+        }
+        .hero-emblem-motto {
+            color: var(--gold-light);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+        .hero-quick-badges {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            text-align: left;
+        }
+        .quick-badge {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.75rem;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+        }
+        .quick-badge i { color: var(--gold-primary); font-size: 1.1rem; }
+
+        /* ── STATS STRIP ────────────────────────────────────────── */
+        .stats-strip {
+            background: #ffffff;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            padding: 2rem 1.5rem;
+            margin-top: -2.5rem;
+            position: relative;
+            z-index: 10;
+            max-width: 1140px;
+            margin-left: auto;
+            margin-right: auto;
+            border-radius: var(--radius-lg);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            text-align: center;
+        }
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-right: 1px solid var(--border-light);
+        }
+        .stat-item:last-child { border-right: none; }
+        .stat-number {
+            font-family: 'Cinzel', serif;
+            font-size: 2.25rem;
+            font-weight: 800;
+            color: var(--navy-primary);
+            line-height: 1;
+            margin-bottom: 0.35rem;
+        }
+        .stat-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-soft);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* ── SECTION COMMON ─────────────────────────────────────── */
+        .section { padding: 5rem 1.5rem; }
+        .container { max-width: 1240px; margin: 0 auto; }
+        .section-header { text-align: center; max-width: 760px; margin: 0 auto 3.5rem; }
+        .section-eyebrow {
+            display: inline-block;
+            color: var(--crimson);
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 0.5rem;
+        }
+        .section-title {
+            font-family: 'Cinzel', serif;
+            font-size: 2.3rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            line-height: 1.25;
+            margin-bottom: 1rem;
+        }
+        .section-title span { color: var(--gold-primary); }
+        .section-desc { color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; }
+
+        /* ── FILTROS GALERÍA ────────────────────────────────────── */
+        .gallery-filters {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 2.5rem;
+        }
+        .filter-btn {
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            color: var(--navy-dark);
+            padding: 0.5rem 1.25rem;
+            border-radius: var(--radius-pill);
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background: var(--navy-primary);
+            color: #ffffff;
+            border-color: var(--navy-primary);
+            box-shadow: 0 4px 12px rgba(27, 58, 107, 0.25);
+        }
+
+        /* ── GALERÍA GRID ───────────────────────────────────────── */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+        .gallery-card {
+            background: #ffffff;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            transition: var(--transition);
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        .gallery-card:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-float);
+        }
+        .gallery-img-wrap {
+            height: 230px;
+            overflow: hidden;
+            position: relative;
+            background: #0f172a;
+        }
+        .gallery-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+        .gallery-card:hover .gallery-img {
+            transform: scale(1.08);
+        }
+        .gallery-badge {
+            position: absolute;
+            top: 12px; right: 12px;
+            background: rgba(12, 30, 56, 0.85);
+            color: var(--gold-light);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.3rem 0.75rem;
+            border-radius: var(--radius-pill);
+            border: 1px solid var(--border-gold);
+            backdrop-filter: blur(6px);
+        }
+        .gallery-zoom-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(12, 30, 56, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            color: #ffffff;
+            font-size: 1.8rem;
+        }
+        .gallery-card:hover .gallery-zoom-overlay { opacity: 1; }
+        .gallery-info {
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+        .gallery-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            margin-bottom: 0.35rem;
+        }
+        .gallery-desc {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* ── ACTIVIDADES SECTION ────────────────────────────────── */
+        .activities-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+        }
+        .activity-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+        }
+        .activity-card:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-float);
+        }
+        .activity-img-wrap {
+            height: 200px;
+            overflow: hidden;
+            position: relative;
+            background: var(--navy-dark);
+        }
+        .activity-img {
+            width: 100%; height: 100%; object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+        .activity-card:hover .activity-img { transform: scale(1.05); }
+        .activity-badge {
+            position: absolute;
+            top: 12px; left: 12px;
+            background: var(--crimson);
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.3rem 0.75rem;
+            border-radius: var(--radius-pill);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .activity-body {
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            justify-content: space-between;
+        }
+        .activity-date {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--gold-primary);
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        .activity-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            line-height: 1.35;
+            margin-bottom: 0.75rem;
+        }
+        .activity-summary {
+            color: var(--text-muted);
+            font-size: 0.925rem;
+            line-height: 1.6;
+            margin-bottom: 1.25rem;
+        }
+        .activity-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--navy-primary);
+            font-weight: 700;
+            font-size: 0.875rem;
+            text-decoration: none;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .activity-btn:hover { color: var(--crimson); gap: 10px; }
+
+        /* ── CALENDARIO ESCOLAR (FECHAS IMPORTANTES) ─────────────── */
+        .calendar-section {
+            background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+        .calendar-card {
+            background: #ffffff;
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            display: flex;
+            align-items: flex-start;
+            gap: 1.25rem;
+            transition: var(--transition);
+        }
+        .calendar-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-float);
+            border-color: var(--gold-primary);
+        }
+        .date-box {
+            background: linear-gradient(135deg, var(--navy-primary), var(--navy-deep));
+            color: #ffffff;
+            padding: 0.85rem 1rem;
+            border-radius: var(--radius-md);
+            text-align: center;
+            min-width: 75px;
+            box-shadow: 0 4px 10px rgba(27, 58, 107, 0.2);
+            flex-shrink: 0;
+        }
+        .date-day {
+            font-family: 'Cinzel', serif;
+            font-size: 1.75rem;
+            font-weight: 800;
+            line-height: 1;
+            color: var(--gold-light);
+        }
+        .date-month {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 4px;
+        }
+        .date-info { flex-grow: 1; }
+        .date-type-tag {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 0.2rem 0.6rem;
+            border-radius: var(--radius-pill);
+            margin-bottom: 0.4rem;
+        }
+        .tag-primary { background: #dbeafe; color: #1e40af; }
+        .tag-danger  { background: #fee2e2; color: #991b1b; }
+        .tag-warning { background: #fef3c7; color: #92400e; }
+        .tag-success { background: #d1fae5; color: #065f46; }
+        .tag-info    { background: #e0f2fe; color: #075985; }
+
+        .date-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            margin-bottom: 0.35rem;
+        }
+        .date-desc {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* ── PILLARS SECTION ────────────────────────────────────── */
+        .pillars-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.75rem;
+        }
+        .pillar-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            padding: 2.25rem 1.75rem;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            border-top: 4px solid var(--navy-primary);
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+        }
+        .pillar-card:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-float);
+            border-top-color: var(--gold-primary);
+        }
+        .pillar-icon-wrap {
+            width: 58px; height: 58px;
+            border-radius: 14px;
+            background: var(--gold-subtle);
+            border: 1px solid var(--border-gold);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: var(--gold-primary);
+            margin-bottom: 1.5rem;
+        }
+        .pillar-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--navy-dark);
+            margin-bottom: 0.75rem;
+        }
+        .pillar-desc {
+            color: var(--text-muted);
+            font-size: 0.925rem;
+            line-height: 1.6;
+        }
+
+        /* ── LEVELS / ACADEMIC SECTION ──────────────────────────── */
+        .levels-section { background: #f1f5f9; }
+        .levels-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+        }
+        .level-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: var(--shadow-card);
+            border: 1px solid var(--border-light);
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+        }
+        .level-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-float);
+        }
+        .level-header {
+            padding: 2rem 2rem 1.5rem;
+            color: #ffffff;
+            position: relative;
+        }
+        .level-header.inicial { background: linear-gradient(135deg, #1b3a6b, #2563eb); }
+        .level-header.primaria { background: linear-gradient(135deg, #8b152b, #b91c1c); }
+        .level-header.secundaria { background: linear-gradient(135deg, #0c1e38, #1e3a5f); }
+
+        .level-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 0.3rem 0.75rem;
+            border-radius: var(--radius-pill);
+            margin-bottom: 0.75rem;
+        }
+        .level-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.35rem;
+        }
+        .level-subtitle { font-size: 0.875rem; opacity: 0.9; }
+        .level-body {
+            padding: 2rem;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .level-features { list-style: none; margin-bottom: 1.75rem; }
+        .level-feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 0.85rem;
+            font-size: 0.925rem;
+            color: var(--text-dark);
+        }
+        .level-feature-item i {
+            color: #10b981;
+            margin-top: 3px;
+            font-size: 0.85rem;
+        }
+        .level-btn {
+            display: block;
+            text-align: center;
+            padding: 0.75rem;
+            border-radius: var(--radius-pill);
+            font-weight: 700;
+            font-size: 0.875rem;
+            text-decoration: none;
+            border: 2px solid var(--navy-primary);
+            color: var(--navy-primary);
+            transition: var(--transition);
+        }
+        .level-btn:hover {
+            background: var(--navy-primary);
+            color: #ffffff;
+        }
+
+        /* ── SYSTEM SERVICES ────────────────────────────── */
+        .system-section {
+            background: linear-gradient(135deg, var(--navy-deep), var(--navy-primary));
+            color: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+        .system-section .section-title { color: #ffffff; }
+        .system-section .section-desc { color: #cbd5e1; }
+        .system-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2rem;
+        }
+        .system-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: var(--radius-lg);
+            padding: 2.25rem 2rem;
+            backdrop-filter: blur(8px);
+            transition: var(--transition);
+        }
+        .system-card:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-6px);
+            border-color: var(--gold-primary);
+        }
+        .system-icon {
+            width: 52px; height: 52px;
+            border-radius: 12px;
+            background: rgba(205, 162, 80, 0.2);
+            color: var(--gold-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            margin-bottom: 1.25rem;
+        }
+        .system-card-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            color: #ffffff;
+        }
+        .system-card-desc {
+            color: #cbd5e1;
+            font-size: 0.925rem;
+            line-height: 1.6;
+        }
+
+        /* ── ADMISSIONS SECTION ─────────────────────────────────── */
+        .admissions-box {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-float);
+            border: 1px solid var(--border-light);
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+        .admissions-info {
+            padding: 3.5rem;
+            background: var(--navy-dark);
+            color: #ffffff;
+        }
+        .admissions-info .section-eyebrow { color: var(--gold-light); }
+        .admissions-info h3 {
+            font-family: 'Cinzel', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+        .req-list { list-style: none; margin: 1.5rem 0 2rem; }
+        .req-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+            color: #cbd5e1;
+        }
+        .req-item i { color: var(--gold-primary); font-size: 1.1rem; margin-top: 2px; }
+        .admissions-form-wrap { padding: 3.5rem; background: #ffffff; }
+        .form-group-custom { margin-bottom: 1.25rem; }
+        .form-label-custom {
+            display: block;
+            font-weight: 600;
+            font-size: 0.875rem;
+            color: var(--navy-dark);
+            margin-bottom: 0.4rem;
+        }
+        .form-control-custom {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            font-family: inherit;
+            font-size: 0.925rem;
+            color: var(--text-dark);
+            transition: var(--transition);
+        }
+        .form-control-custom:focus {
+            outline: none;
+            border-color: var(--navy-primary);
+            box-shadow: 0 0 0 3px rgba(27, 58, 107, 0.15);
+        }
+        .btn-submit-admission {
+            width: 100%;
+            padding: 0.9rem;
+            border: none;
+            border-radius: var(--radius-pill);
+            background: linear-gradient(135deg, var(--crimson), var(--crimson-dark));
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 1rem;
+        }
+        .btn-submit-admission:hover {
+            background: linear-gradient(135deg, var(--crimson-light), var(--crimson));
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(139, 21, 43, 0.35);
+        }
+        .btn-whatsapp-direct {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #25d366;
+            color: #ffffff;
+            padding: 0.75rem 1.5rem;
+            border-radius: var(--radius-pill);
+            font-weight: 700;
+            font-size: 0.95rem;
+            text-decoration: none;
+            box-shadow: 0 4px 14px rgba(37, 211, 102, 0.35);
+            transition: var(--transition);
+            margin-top: 1rem;
+        }
+        .btn-whatsapp-direct:hover {
+            background: #1eb956;
+            transform: translateY(-2px);
+            color: #ffffff;
+        }
+
+        /* ── LIGHTBOX MODAL ─────────────────────────────────────── */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(12, 30, 56, 0.9);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .modal-overlay.open { display: flex; animation: fadeIn .2s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .lightbox-box {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            max-width: 800px;
+            width: 100%;
+            overflow: hidden;
+            box-shadow: var(--shadow-float);
+            position: relative;
+            animation: zoomIn .25s ease;
+        }
+        @keyframes zoomIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .lightbox-img-wrap {
+            max-height: 480px;
+            overflow: hidden;
+            background: #09172c;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .lightbox-img {
+            max-width: 100%;
+            max-height: 480px;
+            object-fit: contain;
+        }
+        .lightbox-details { padding: 1.5rem 2rem; }
+        .btn-close-modal {
+            position: absolute;
+            top: 15px; right: 15px;
+            width: 38px; height: 38px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.6);
+            color: #ffffff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: var(--transition);
+            z-index: 10;
+        }
+        .btn-close-modal:hover { background: var(--crimson); }
+
+        /* ── FOOTER ─────────────────────────────────────────────── */
+        footer {
+            background: var(--navy-deep);
+            color: #94a3b8;
+            padding: 4.5rem 1.5rem 2rem;
+            border-top: 3px solid var(--gold-primary);
+        }
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr 1fr 1fr;
+            gap: 2.5rem;
+            margin-bottom: 3.5rem;
+        }
+        .footer-brand-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+        }
+        .footer-desc { font-size: 0.9rem; line-height: 1.6; margin-bottom: 1.25rem; }
+        .footer-links-title {
+            font-weight: 700;
+            color: #ffffff;
+            font-size: 1rem;
+            margin-bottom: 1.25rem;
+            letter-spacing: 0.5px;
+        }
+        .footer-links { list-style: none; }
+        .footer-link-item { margin-bottom: 0.65rem; }
+        .footer-link-item a {
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: var(--transition);
+        }
+        .footer-link-item a:hover {
+            color: var(--gold-light);
+            padding-left: 4px;
+        }
+        .footer-bottom {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 1.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        /* ── RESPONSIVE ─────────────────────────────────────────── */
+        @media (max-width: 992px) {
+            .hero-container { grid-template-columns: 1fr; gap: 2.5rem; }
+            .hero-title { font-size: 2.3rem; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .stat-item:nth-child(2) { border-right: none; }
+            .pillars-grid { grid-template-columns: 1fr 1fr; }
+            .levels-grid { grid-template-columns: 1fr; }
+            .activities-grid { grid-template-columns: 1fr; }
+            .calendar-grid { grid-template-columns: 1fr; }
+            .system-grid { grid-template-columns: 1fr; }
+            .admissions-box { grid-template-columns: 1fr; }
+            .footer-grid { grid-template-columns: 1fr 1fr; }
+            .nav-menu { display: none; }
+        }
+        @media (max-width: 600px) {
+            .brand-title { font-size: 0.95rem; white-space: normal; }
+            .brand-sub { font-size: 0.65rem; white-space: normal; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .stat-item { border-right: none; border-bottom: 1px solid var(--border-light); padding-bottom: 1rem; margin-bottom: 1rem; }
+            .pillars-grid { grid-template-columns: 1fr; }
+            .gallery-grid { grid-template-columns: 1fr; }
+            .footer-grid { grid-template-columns: 1fr; }
+            .hero-title { font-size: 1.85rem; }
+            .hero-buttons { flex-direction: column; width: 100%; }
+            .btn-hero-primary, .btn-hero-secondary { width: 100%; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ── ADMIN BAR SI ESTÁ LOGEADO COMO ADMIN ────────────────── -->
+
+    <!-- ── TOPBAR ────────────────────────────────────────────── -->
+    <div class="topbar">
+        <div class="topbar-container">
+            <div class="topbar-verse">
+                <i class="fas fa-book-bible"></i>
+                <span>“Instruye al ni&#xF1;o en su camino, y aun cuando fuere viejo no se apartar&#xE1; de &#xE9;l. &#x2014; Prov. 22:6”</span>
+            </div>
+            <div class="topbar-info">
+                <a href="tel:809-550-6292" class="topbar-item">
+                    <i class="fas fa-phone"></i>
+                    <span>809-550-6292</span>
+                </a>
+                <span class="topbar-item">
+                    <i class="fas fa-clock"></i>
+                    <span>Lun - Vie: 7:30 AM - 4:00 PM</span>
+                </span>
+                <a href="#contacto" class="topbar-item" title="Dr Te&#xF3;filo Ferry, La Romana, Rep&#xFA;blica Dominicana">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span>Dr Te&#xF3;filo Ferry, La Romana, Rep&#xFA;blica Dominicana</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── NAVBAR ────────────────────────────────────────────── -->
+    <header class="navbar">
+        <div class="nav-container">
+            <a href="/Portal/Arca" class="brand-link">
+                <img src="/image/Arca_logo.png" alt="Colegio Evang&#xE9;lico Arca de Cristo" class="brand-logo-img" />
+                <div class="brand-text">
+                    <span class="brand-title">Colegio Evang&#xE9;lico Arca de Cristo</span>
+                    <span class="brand-sub">Excelencia Acad&#xE9;mica y Valores Cristianos</span>
+                </div>
+            </a>
+
+            <nav>
+                <ul class="nav-menu">
+                    <li><a href="#inicio" class="nav-link">Inicio</a></li>
+                    <li><a href="#identidad" class="nav-link">Identidad</a></li>
+                    <li><a href="#galeria" class="nav-link">Galería</a></li>
+                    <li><a href="#actividades" class="nav-link">Actividades</a></li>
+                    <li><a href="#calendario" class="nav-link">Calendario</a></li>
+                    <li><a href="#niveles" class="nav-link">Niveles</a></li>
+                    <li><a href="#admisiones" class="nav-link">Admisiones</a></li>
+                    <li><a href="#contacto" class="nav-link">Contacto</a></li>
+                </ul>
+            </nav>
+
+            <div class="nav-cta-group">
+                <a href="/" class="btn-access" title="Iniciar sesión en Arca de Cristo">
+                    <i class="fas fa-right-to-bracket"></i>
+                    <span>Acceso al Sistema</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── HERO SECTION ──────────────────────────────────────── -->
+    <section class="hero" id="inicio">
+        <div class="hero-pattern"></div>
+        <div class="hero-overlay"></div>
+        <div class="hero-container">
+            <div class="hero-content">
+                <div class="hero-tag">
+                    <i class="fas fa-crown"></i>
+                    Distrito 03 &#x2022; C&#xF3;digo 06983
+                </div>
+                <h1 class="hero-title">
+                    Colegio Evangélico <span>Arca de Cristo</span>
+                </h1>
+
+                <div class="hero-verse-box">
+                    “L&#xE1;mpara es a mis pies tu palabra, y lumbrera a mi camino.”
+                    <span class="hero-verse-ref">— Salmos 119:105</span>
+                </div>
+
+                <p class="hero-desc">
+                    Formamos l&#xED;deres &#xED;ntegros, sabios y altamente competentes. Nuestra propuesta educativa integra un riguroso curr&#xED;culo acad&#xE9;mico con valores b&#xED;blicos inquebrantables, preparando a cada estudiante para triunfar en su vida personal, profesional y espiritual.
+                </p>
+
+                <div class="hero-buttons">
+                    <a href="/" class="btn-hero-primary">
+                        <i class="fas fa-user-lock"></i>
+                        Ingresar a la Plataforma Escolar
+                    </a>
+                    <a href="#admisiones" class="btn-hero-secondary">
+                        <i class="fas fa-file-signature"></i>
+                        Admisiones 2026-2027
+                    </a>
+                </div>
+            </div>
+
+            <!-- Emblem Card -->
+            <div class="hero-emblem-card">
+                <div class="emblem-glow"></div>
+                <img src="/image/Arca_logo.png" alt="Escudo Oficial Arca de Cristo" class="hero-crest-img" />
+                <h2 class="hero-emblem-title">Arca de Cristo</h2>
+                <div class="hero-emblem-motto">“Excelencia Acad&#xE9;mica y Valores Cristianos”</div>
+
+                <div class="hero-quick-badges">
+                    <div class="quick-badge">
+                        <i class="fas fa-graduation-cap"></i>
+                        <span>Inicial, Primaria y Secundaria</span>
+                    </div>
+                    <div class="quick-badge">
+                        <i class="fas fa-cross"></i>
+                        <span>Formación Bíblica Diaria</span>
+                    </div>
+                    <div class="quick-badge">
+                        <i class="fas fa-award"></i>
+                        <span>Acreditación Oficial MINERD</span>
+                    </div>
+                    <div class="quick-badge">
+                        <i class="fas fa-laptop-code"></i>
+                        <span>Gestión y Aulas Tecnológicas</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── STATS STRIP ───────────────────────────────────────── -->
+    <div class="stats-strip">
+        <div class="stats-grid">
+            <div class="stat-item">
+                <div class="stat-number">950&#x2B;</div>
+                <div class="stat-label">Estudiantes Activos</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">100%</div>
+                <div class="stat-label">Cobertura Curricular MINERD</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">45&#x2B;</div>
+                <div class="stat-label">Docentes Capacitados</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">30&#x2B;</div>
+                <div class="stat-label">Años de Testimonio</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── INSTITUTIONAL PILLARS ─────────────────────────────── -->
+    <section class="section" id="identidad">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow">Nuestra Identidad</span>
+                <h2 class="section-title">Fundamentos de <span>Nuestra Institución</span></h2>
+                <p class="section-desc">
+                    El Colegio Evangélico Arca de Cristo se sostiene sobre cuatro pilares esenciales que garantizan una formación transformadora para nuestros estudiantes.
+                </p>
+            </div>
+
+            <div class="pillars-grid">
+                <div class="pillar-card">
+                    <div class="pillar-icon-wrap"><i class="fas fa-bible"></i></div>
+                    <h3 class="pillar-title">Principios Cristianos</h3>
+                    <p class="pillar-desc">
+                        Enseñanza basada en la cosmovisión bíblica. Desarrollamos en cada alumno amor por Dios, reverencia por la verdad y respeto por la vida.
+                    </p>
+                </div>
+
+                <div class="pillar-card">
+                    <div class="pillar-icon-wrap"><i class="fas fa-brain"></i></div>
+                    <h3 class="pillar-title">Rigor Académico</h3>
+                    <p class="pillar-desc">
+                        Metodología pedagógica moderna enfocada en resolución de problemas, pensamiento lógico-matemático y alta comprensión lectora.
+                    </p>
+                </div>
+
+                <div class="pillar-card">
+                    <div class="pillar-icon-wrap"><i class="fas fa-hands-holding-child"></i></div>
+                    <h3 class="pillar-title">Tutoría y Valores</h3>
+                    <p class="pillar-desc">
+                        Fe en Dios, Integridad, Excelencia, Amor, Disciplina, Servicio y Responsabilidad.
+                    </p>
+                </div>
+
+                <div class="pillar-card">
+                    <div class="pillar-icon-wrap"><i class="fas fa-desktop"></i></div>
+                    <h3 class="pillar-title">Innovación Digital</h3>
+                    <p class="pillar-desc">
+                        Aulas conectadas y un sistema integrado para el seguimiento académico en tiempo real de calificaciones, asistencia y tareas.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── GALERÍA DE IMÁGENES DINÁMICA ──────────────────────── -->
+    <section class="section" id="galeria" style="background:#ffffff;">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow">Vida Escolar en Imágenes</span>
+                <h2 class="section-title">Galería <span>Institucional</span></h2>
+                <p class="section-desc">
+                    Conozca de cerca nuestros espacios pedagógicos, vivencias formativas, cultos de adoración y eventos extracurriculares.
+                </p>
+            </div>
+
+            <!-- Botones de Filtro -->
+            <div class="gallery-filters">
+                <button type="button" class="filter-btn active" onclick="filtrarGaleria('todas', this)">Todas las Fotos</button>
+                <button type="button" class="filter-btn" onclick="filtrarGaleria('Aulas', this)">Aulas e Instalaciones</button>
+                <button type="button" class="filter-btn" onclick="filtrarGaleria('Devocionales', this)">Devocionales</button>
+                <button type="button" class="filter-btn" onclick="filtrarGaleria('Actividades', this)">Actividades Escolares</button>
+                <button type="button" class="filter-btn" onclick="filtrarGaleria('Deportes', this)">Deportes</button>
+                <button type="button" class="filter-btn" onclick="filtrarGaleria('Graduaciones', this)">Graduaciones</button>
+            </div>
+
+            <!-- Cuadrícula de Fotos -->
+            <div class="gallery-grid" id="gallery-container">
+                    <div class="gallery-card" data-category="Aulas" onclick="abrirLightbox('/appui/img/placeholders/photos/photo1.jpg', 'Instalaciones y Aulas Modernas', 'Aulas', 'Espacios climatizados, equipados para un aprendizaje interactivo y confortable.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo1.jpg" alt="Instalaciones y Aulas Modernas" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Aulas</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Instalaciones y Aulas Modernas</h3>
+                                <p class="gallery-desc">Espacios climatizados, equipados para un aprendizaje interactivo y confortable.</p>
+                        </div>
+                    </div>
+                    <div class="gallery-card" data-category="Devocionales" onclick="abrirLightbox('/appui/img/placeholders/photos/photo2.jpg', 'Devocional y Oraci&#xF3;n Institucional', 'Devocionales', 'Momentos de gratitud y alabanza a Dios al inicio de la jornada escolar.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo2.jpg" alt="Devocional y Oraci&#xF3;n Institucional" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Devocionales</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Devocional y Oraci&#xF3;n Institucional</h3>
+                                <p class="gallery-desc">Momentos de gratitud y alabanza a Dios al inicio de la jornada escolar.</p>
+                        </div>
+                    </div>
+                    <div class="gallery-card" data-category="Actividades" onclick="abrirLightbox('/appui/img/placeholders/photos/photo3.jpg', 'Feria de Ciencias y Tecnolog&#xED;a', 'Actividades', 'Nuestros estudiantes explorando la ciencia y la innovaci&#xF3;n tecnol&#xF3;gica.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo3.jpg" alt="Feria de Ciencias y Tecnolog&#xED;a" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Actividades</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Feria de Ciencias y Tecnolog&#xED;a</h3>
+                                <p class="gallery-desc">Nuestros estudiantes explorando la ciencia y la innovaci&#xF3;n tecnol&#xF3;gica.</p>
+                        </div>
+                    </div>
+                    <div class="gallery-card" data-category="Deportes" onclick="abrirLightbox('/appui/img/placeholders/photos/photo4.jpg', 'Torneo Deportivo Interescolar', 'Deportes', 'Fomentando el trabajo en equipo, la disciplina y la sana recreaci&#xF3;n f&#xED;sica.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo4.jpg" alt="Torneo Deportivo Interescolar" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Deportes</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Torneo Deportivo Interescolar</h3>
+                                <p class="gallery-desc">Fomentando el trabajo en equipo, la disciplina y la sana recreaci&#xF3;n f&#xED;sica.</p>
+                        </div>
+                    </div>
+                    <div class="gallery-card" data-category="Devocionales" onclick="abrirLightbox('/appui/img/placeholders/photos/photo5.jpg', 'Celebraci&#xF3;n del D&#xED;a de la Biblia', 'Devocionales', 'Dramatizaciones y exaltaci&#xF3;n a las Sagradas Escrituras por toda la comunidad escolar.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo5.jpg" alt="Celebraci&#xF3;n del D&#xED;a de la Biblia" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Devocionales</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Celebraci&#xF3;n del D&#xED;a de la Biblia</h3>
+                                <p class="gallery-desc">Dramatizaciones y exaltaci&#xF3;n a las Sagradas Escrituras por toda la comunidad escolar.</p>
+                        </div>
+                    </div>
+                    <div class="gallery-card" data-category="Graduaciones" onclick="abrirLightbox('/appui/img/placeholders/photos/photo6.jpg', 'Acto de Graduaci&#xF3;n y Reconocimientos', 'Graduaciones', 'Reconociendo el esfuerzo y la perseverancia de nuestros graduandos.')">
+                        <div class="gallery-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo6.jpg" alt="Acto de Graduaci&#xF3;n y Reconocimientos" class="gallery-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo1.jpg';" />
+                            <span class="gallery-badge">Graduaciones</span>
+                            <div class="gallery-zoom-overlay">
+                                <i class="fas fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+                        <div class="gallery-info">
+                            <h3 class="gallery-title">Acto de Graduaci&#xF3;n y Reconocimientos</h3>
+                                <p class="gallery-desc">Reconociendo el esfuerzo y la perseverancia de nuestros graduandos.</p>
+                        </div>
+                    </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── ACTIVIDADES Y NOTICIAS ────────────────────────────── -->
+    <section class="section" id="actividades" style="background:#f8fafc;">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow">Acontecimientos Recientes</span>
+                <h2 class="section-title">Actividades y <span>Noticias</span></h2>
+                <p class="section-desc">
+                    Manténgase al día con las últimas noticias, celebraciones y proyectos de nuestra comunidad educativa.
+                </p>
+            </div>
+
+            <div class="activities-grid">
+                    <div class="activity-card">
+                        <div class="activity-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo7.jpg" alt="Apertura del Per&#xED;odo de Admisiones 2026-2027" class="activity-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo7.jpg';" />
+                            <span class="activity-badge">Institucional</span>
+                        </div>
+                        <div class="activity-body">
+                            <div>
+                                <div class="activity-date">
+                                    <i class="far fa-calendar-alt"></i>
+                                    <span>27 septiembre, 2026</span>
+                                        <span style="color:var(--text-soft); font-weight:400; margin-left:6px;">&bull; Oficina de Admisiones / Portal Web</span>
+                                </div>
+                                <h3 class="activity-title">Apertura del Per&#xED;odo de Admisiones 2026-2027</h3>
+                                <p class="activity-summary">Invitamos a las familias interesadas a formalizar su solicitud de nuevo ingreso para Inicial, Primaria y Secundaria.</p>
+                            </div>
+                            <div>
+                                <span class="activity-btn" onclick="abrirDetalleActividad('Apertura del Per&#xED;odo de Admisiones 2026-2027', 'Institucional', '27/09/2026', '/appui/img/placeholders/photos/photo7.jpg', 'El Colegio Evang&#233;lico Arca de Cristo anuncia la apertura formal de admisiones. Contamos con cupos limitados en cada nivel para asegurar una educaci&#243;n personalizada y con altos est&#225;ndares pedag&#243;gicos.')">
+                                    Leer noticia completa <i class="fas fa-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="activity-card">
+                        <div class="activity-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo8.jpg" alt="Culto Especial de Acci&#xF3;n de Gracias Escolar" class="activity-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo7.jpg';" />
+                            <span class="activity-badge">Espiritual</span>
+                        </div>
+                        <div class="activity-body">
+                            <div>
+                                <div class="activity-date">
+                                    <i class="far fa-calendar-alt"></i>
+                                    <span>04 octubre, 2026</span>
+                                        <span style="color:var(--text-soft); font-weight:400; margin-left:6px;">&bull; Auditorio Central del Colegio</span>
+                                </div>
+                                <h3 class="activity-title">Culto Especial de Acci&#xF3;n de Gracias Escolar</h3>
+                                <p class="activity-summary">Toda la comunidad educativa unida en adoraci&#xF3;n, agradeciendo las bendiciones de este a&#xF1;o escolar.</p>
+                            </div>
+                            <div>
+                                <span class="activity-btn" onclick="abrirDetalleActividad('Culto Especial de Acci&#xF3;n de Gracias Escolar', 'Espiritual', '04/10/2026', '/appui/img/placeholders/photos/photo8.jpg', 'Un tiempo especial de alabanza, pr&#233;dica y oraci&#243;n donde docentes, padres y estudiantes dan gracias al Se&#241;or por su fidelidad y cuidado constante.')">
+                                    Leer noticia completa <i class="fas fa-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="activity-card">
+                        <div class="activity-img-wrap">
+                            <img src="/appui/img/placeholders/photos/photo9.jpg" alt="Jornada de Lectura y Comprensi&#xF3;n B&#xED;blica" class="activity-img" loading="lazy" onerror="this.src='/appui/img/placeholders/photos/photo7.jpg';" />
+                            <span class="activity-badge">Acad&#xE9;mica</span>
+                        </div>
+                        <div class="activity-body">
+                            <div>
+                                <div class="activity-date">
+                                    <i class="far fa-calendar-alt"></i>
+                                    <span>10 octubre, 2026</span>
+                                        <span style="color:var(--text-soft); font-weight:400; margin-left:6px;">&bull; Biblioteca y Aulas de Primaria</span>
+                                </div>
+                                <h3 class="activity-title">Jornada de Lectura y Comprensi&#xF3;n B&#xED;blica</h3>
+                                <p class="activity-summary">Taller din&#xE1;mico de lectura comprensiva y memorizaci&#xF3;n de vers&#xED;culos para nivel primario.</p>
+                            </div>
+                            <div>
+                                <span class="activity-btn" onclick="abrirDetalleActividad('Jornada de Lectura y Comprensi&#xF3;n B&#xED;blica', 'Acad&#xE9;mica', '10/10/2026', '/appui/img/placeholders/photos/photo9.jpg', 'Actividades l&#250;dicas y literarias dise&#241;adas para afianzar el h&#225;bito lector en los ni&#241;os y profundizar en los valores de la Palabra de Dios.')">
+                                    Leer noticia completa <i class="fas fa-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ── CALENDARIO ESCOLAR (FECHAS IMPORTANTES) ─────────────── -->
+    <section class="section calendar-section" id="calendario">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow">Agenda Institucional</span>
+                <h2 class="section-title">Calendario de <span>Fechas Clave</span></h2>
+                <p class="section-desc">
+                    Consulte los próximos hitos académicos, asambleas de padres, períodos de exámenes y cultos conmemorativos.
+                </p>
+            </div>
+
+            <div class="calendar-grid">
+                    <div class="calendar-card">
+                        <div class="date-box">
+                            <div class="date-day">29</div>
+                            <div class="date-month">sep.</div>
+                        </div>
+                        <div class="date-info">
+                            <span class="date-type-tag tag-warning">Asambleas</span>
+                            <h3 class="date-title">Asamblea General de Padres y Tutores</h3>
+                                <p class="date-desc">Entrega de boletines de calificaciones y orientaci&#xF3;n acad&#xE9;mica del per&#xED;odo.</p>
+                        </div>
+                    </div>
+                    <div class="calendar-card">
+                        <div class="date-box">
+                            <div class="date-day">06</div>
+                            <div class="date-month">oct.</div>
+                        </div>
+                        <div class="date-info">
+                            <span class="date-type-tag tag-danger">Evaluaciones</span>
+                            <h3 class="date-title">Evaluaciones Sumativas de Per&#xED;odo</h3>
+                                <p class="date-desc">Pruebas integrales de competencias para Nivel Primario y Secundario.</p>
+                                <small class="text-muted" style="display:block; margin-top:4px;">
+                                    <i class="far fa-clock"></i> Hasta el 10/10/2026
+                                </small>
+                        </div>
+                    </div>
+                    <div class="calendar-card">
+                        <div class="date-box">
+                            <div class="date-day">17</div>
+                            <div class="date-month">oct.</div>
+                        </div>
+                        <div class="date-info">
+                            <span class="date-type-tag tag-primary">Acad&#xE9;mico</span>
+                            <h3 class="date-title">D&#xED;a del Logro Estudiantil y Proyectos</h3>
+                                <p class="date-desc">Exposici&#xF3;n de trabajos destacados de ciencias, matem&#xE1;ticas y arte.</p>
+                        </div>
+                    </div>
+                    <div class="calendar-card">
+                        <div class="date-box">
+                            <div class="date-day">22</div>
+                            <div class="date-month">oct.</div>
+                        </div>
+                        <div class="date-info">
+                            <span class="date-type-tag tag-info">Feriado</span>
+                            <h3 class="date-title">D&#xED;a Feriado Oficial MINERD</h3>
+                                <p class="date-desc">Receso escolar conforme al calendario oficial del Ministerio de Educaci&#xF3;n.</p>
+                        </div>
+                    </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ── ACADEMIC LEVELS ───────────────────────────────────── -->
+    <section class="section levels-section" id="niveles">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow">Oferta Curricular</span>
+                <h2 class="section-title">Niveles <span>Educativos</span></h2>
+                <p class="section-desc">
+                    Ofrecemos una trayectoria escolar completa desde los primeros pasos en el aula hasta la graduación de bachillerato con honores.
+                </p>
+            </div>
+
+            <div class="levels-grid">
+                <!-- Nivel Inicial -->
+                <div class="level-card">
+                    <div class="level-header inicial">
+                        <span class="level-badge">Primeros Pasos</span>
+                        <h3 class="level-title">Nivel Inicial</h3>
+                        <p class="level-subtitle">Maternal, Kínder y Pre-Primario</p>
+                    </div>
+                    <div class="level-body">
+                        <ul class="level-features">
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Estimulación psicomotora y sensorial guiada</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Iniciación lúdica al lenguaje y las matemáticas</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Historias bíblicas, valores y socialización en amor</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Aulas confortables, climatizadas y seguras</li>
+                        </ul>
+                        <a href="#admisiones" class="level-btn">Solicitar Cupo Inicial</a>
+                    </div>
+                </div>
+
+                <!-- Nivel Primario -->
+                <div class="level-card">
+                    <div class="level-header primaria">
+                        <span class="level-badge">Fundamentos Sólidos</span>
+                        <h3 class="level-title">Nivel Primario</h3>
+                        <p class="level-subtitle">1ro a 6to Grado de Primaria</p>
+                    </div>
+                    <div class="level-body">
+                        <ul class="level-features">
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Comprensión lectora avanzada y expresión escrita</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Matemáticas analíticas y ciencias experimentales</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Inglés formativo e iniciación a la informática</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Formación cívica, artística y devocionales diarios</li>
+                        </ul>
+                        <a href="#admisiones" class="level-btn">Solicitar Cupo Primaria</a>
+                    </div>
+                </div>
+
+                <!-- Nivel Secundario -->
+                <div class="level-card">
+                    <div class="level-header secundaria">
+                        <span class="level-badge">Liderazgo & Futuro</span>
+                        <h3 class="level-title">Nivel Secundario</h3>
+                        <p class="level-subtitle">1ro a 6to de Secundaria (Bachillerato)</p>
+                    </div>
+                    <div class="level-body">
+                        <ul class="level-features">
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Rigurosa preparación preuniversitaria y científica</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Proyectos de investigación y oratoria pública</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Orientación vocacional y proyectos de vida cristianos</li>
+                            <li class="level-feature-item"><i class="fas fa-check-circle"></i> Preparación integral para Pruebas Nacionales</li>
+                        </ul>
+                        <a href="#admisiones" class="level-btn">Solicitar Cupo Secundaria</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── DIGITAL PORTAL ARCA DE CRISTO ───────────────────────── -->
+    <section class="section system-section" id="plataforma">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-eyebrow" style="color:var(--gold-light);">Gestión Educativa en Línea</span>
+                <h2 class="section-title">Plataforma <span>Digital Arca de Cristo</span></h2>
+                <p class="section-desc">
+                    Nuestra institución cuenta con un ecosistema tecnológico integral que conecta a padres, docentes y estudiantes en un solo clic.
+                </p>
+            </div>
+
+            <div class="system-grid">
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-file-invoice"></i></div>
+                    <h3 class="system-card-title">Boletines y Calificaciones</h3>
+                    <p class="system-card-desc">
+                        Reportes de notas oficiales conforme al currículo MINERD. Consulta períodos de evaluación, competencias alcanzadas y progreso acumulado.
+                    </p>
+                </div>
+
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-calendar-check"></i></div>
+                    <h3 class="system-card-title">Control de Asistencia</h3>
+                    <p class="system-card-desc">
+                        Registro digital diario de asistencia y puntualidad con monitoreo de alertas para prevención de deserción escolar.
+                    </p>
+                </div>
+
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-wallet"></i></div>
+                    <h3 class="system-card-title">Caja y Pagos Familiares</h3>
+                    <p class="system-card-desc">
+                        Visualización clara de mensualidades escolares, recibos digitales, estados de cuenta familiares y módulo de cobranza ágil.
+                    </p>
+                </div>
+
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-chalkboard-user"></i></div>
+                    <h3 class="system-card-title">Portal Docente</h3>
+                    <p class="system-card-desc">
+                        Planificaciones didácticas con asistencia de Inteligencia Artificial, registro de instrumentos de evaluación y rúbricas.
+                    </p>
+                </div>
+
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-envelope-open-text"></i></div>
+                    <h3 class="system-card-title">Comunicaciones Familiares</h3>
+                    <p class="system-card-desc">
+                        Circulares, avisos institucionales, convocatorias a reuniones de padres y calendario escolar siempre disponibles.
+                    </p>
+                </div>
+
+                <div class="system-card">
+                    <div class="system-icon"><i class="fas fa-shield-halved"></i></div>
+                    <h3 class="system-card-title">Seguridad y Privacidad</h3>
+                    <p class="system-card-desc">
+                        Control de accesos por roles (Administrador, Docente, Padre, Estudiante), resguardando los expedientes escolares con máxima confidencialidad.
+                    </p>
+                </div>
+            </div>
+
+            <div style="text-align:center; margin-top:3.5rem;">
+                <a href="/" class="btn-hero-primary" style="padding:1rem 2.5rem; font-size:1.1rem;">
+                    <i class="fas fa-door-open"></i>
+                    Ingresar al Sistema Digital Arca de Cristo
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── ADMISSIONS SECTION ────────────────────────────────── -->
+    <section class="section" id="admisiones">
+        <div class="container">
+            <div class="admissions-box">
+                <div class="admissions-info">
+                    <span class="section-eyebrow">Admisiones Abiertas</span>
+                    <h3>Únete a Nuestra Familia Escolar</h3>
+                    <p>
+                        Inicie el proceso de inscripción para el próximo año lectivo 2026-2027. Los cupos son limitados para garantizar grupos reducidos y atención personalizada.
+                    </p>
+
+                    <h4 style="color:var(--gold-light); margin-top:2rem; font-family:'Cinzel',serif; font-size:1.1rem;">Requisitos Oficiales:</h4>
+                    <ul class="req-list">
+                        <li class="req-item">
+                            <i class="fas fa-certificate"></i>
+                            <span>Acta de Nacimiento original certificada para fines escolares.</span>
+                        </li>
+                        <li class="req-item">
+                            <i class="fas fa-file-medical"></i>
+                            <span>Certificado médico de salud y copia de tarjeta de vacunación.</span>
+                        </li>
+                        <li class="req-item">
+                            <i class="fas fa-file-lines"></i>
+                            <span>Récord de calificaciones del centro de procedencia (Primaria / Secundaria).</span>
+                        </li>
+                        <li class="req-item">
+                            <i class="fas fa-id-card"></i>
+                            <span>Copia de cédula de ambos padres o tutores legales.</span>
+                        </li>
+                        <li class="req-item">
+                            <i class="fas fa-camera"></i>
+                            <span>2 Fotografías tamaño 2x2 recientes del aspirante.</span>
+                        </li>
+                    </ul>
+
+                    <div style="border-top:1px solid rgba(255,255,255,0.15); padding-top:1.5rem; display:flex; align-items:center; gap:12px;">
+                        <i class="fas fa-phone-volume" style="font-size:1.8rem; color:var(--gold-primary);"></i>
+                        <div>
+                            <div style="font-size:0.8rem; text-transform:uppercase; color:#94a3b8;">Atención Telefónica de Admisiones</div>
+                            <a href="tel:809-550-6292" style="color:#fff; text-decoration:none;">
+                                <strong style="font-size:1.15rem; color:#fff;">809-550-6292</strong>
+                            </a>
+                        </div>
+                    </div>
+
+                        <div style="margin-top:1rem;">
+                            <a href="https://wa.me/18095506292?text=Hola,%20solicito%20información%20sobre%20las%20admisiones%20en%20el%20Colegio%20Evangélico%20Arca%20de%20Cristo" target="_blank" class="btn-whatsapp-direct">
+                                <i class="fab fa-whatsapp" style="font-size:1.2rem;"></i> Escríbenos por WhatsApp
+                            </a>
+                        </div>
+                </div>
+
+                <div class="admissions-form-wrap" id="contacto">
+                    <h3 style="font-family:'Cinzel',serif; color:var(--navy-dark); font-size:1.6rem; margin-bottom:0.5rem;">Solicitud de Información</h3>
+                    <p style="color:var(--text-muted); font-size:0.925rem; margin-bottom:2rem;">
+                        Complete este breve formulario y nuestro departamento de admisiones se comunicará con usted.
+                    </p>
+
+                    <form id="form-admision" onsubmit="handleAdmissionSubmit(event)">
+                        <div class="form-group-custom">
+                            <label class="form-label-custom">Nombre Completo del Padre / Tutor *</label>
+                            <input type="text" id="adm-nombre" class="form-control-custom" required placeholder="Ej. Juan Pérez" />
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label class="form-label-custom">Teléfono / WhatsApp *</label>
+                            <input type="tel" id="adm-telefono" class="form-control-custom" required placeholder="Ej. (809) 000-0000" />
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label class="form-label-custom">Correo Electrónico</label>
+                            <input type="email" id="adm-email" class="form-control-custom" placeholder="ejemplo@correo.com" />
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label class="form-label-custom">Nivel de Interés *</label>
+                            <select id="adm-nivel" class="form-control-custom" required>
+                                <option value="">Seleccione el nivel escolar...</option>
+                                <option value="Nivel Inicial (Maternal, K&#xED;nder, Pre-Primario)">Nivel Inicial (Maternal, Kínder, Pre-Primario)</option>
+                                <option value="Nivel Primario (1ro a 6to Grado)">Nivel Primario (1ro a 6to Grado)</option>
+                                <option value="Nivel Secundario (1ro a 6to de Secundaria)">Nivel Secundario (1ro a 6to de Secundaria)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label class="form-label-custom">Pregunta o Comentario Adicional</label>
+                            <textarea id="adm-comentario" class="form-control-custom" rows="3" placeholder="Indique el grado deseado o cualquier consulta específica..."></textarea>
+                        </div>
+
+                        <button type="submit" id="btn-adm-submit" class="btn-submit-admission">
+                            <i class="fas fa-paper-plane"></i>
+                            <span>Enviar Solicitud de Admisión</span>
+                        </button>
+                    </form>
+
+                    <div id="admision-error" style="display:none; margin-top:1.25rem; background:#fef2f2; border:1px solid #ef4444; padding:1rem; border-radius:var(--radius-md); text-align:center; color:#991b1b; font-size:0.9rem;"></div>
+
+                    <div id="admision-success" style="display:none; margin-top:1.5rem; background:#ecfdf5; border:1px solid #10b981; padding:1.25rem; border-radius:var(--radius-md); text-align:center;">
+                        <i class="fas fa-circle-check" style="color:#10b981; font-size:2rem; margin-bottom:0.5rem;"></i>
+                        <h4 style="color:#065f46; font-weight:700;">¡Solicitud Recibida!</h4>
+                        <p style="color:#047857; font-size:0.9rem; margin-top:4px;">
+                            Gracias por su interés en el Colegio Evang&#xE9;lico Arca de Cristo. Nuestro departamento de admisiones ha registrado sus datos y se comunicará con usted a la mayor brevedad.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── FOOTER ────────────────────────────────────────────── -->
+    <footer>
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:1rem;">
+                        <img src="/image/Arca_logo.png" alt="Colegio Evang&#xE9;lico Arca de Cristo" style="height:48px; width:48px; object-fit:contain;" />
+                        <div>
+                            <div class="footer-brand-title">Arca de Cristo</div>
+                            <small style="color:var(--gold-primary); text-transform:uppercase; letter-spacing:1px; font-weight:700; font-size:0.75rem;">Colegio Evangélico</small>
+                        </div>
+                    </div>
+                    <p class="footer-desc">
+                        Institución educativa cristiana dedicada a forjar una generación de excelencia académica, sabiduría y firmes convicciones en Cristo.
+                    </p>
+                    <div style="color:var(--gold-light); font-style:italic; font-size:0.85rem;">
+                        “Excelencia Acad&#xE9;mica y Valores Cristianos”
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="footer-links-title">Navegación</h4>
+                    <ul class="footer-links">
+                        <li class="footer-link-item"><a href="#inicio">Inicio</a></li>
+                        <li class="footer-link-item"><a href="#identidad">Filosofía Cristiana</a></li>
+                        <li class="footer-link-item"><a href="#galeria">Galería de Fotos</a></li>
+                        <li class="footer-link-item"><a href="#actividades">Actividades y Noticias</a></li>
+                        <li class="footer-link-item"><a href="#calendario">Calendario Escolar</a></li>
+                        <li class="footer-link-item"><a href="#niveles">Niveles Educativos</a></li>
+                        <li class="footer-link-item"><a href="#admisiones">Proceso de Admisiones</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="footer-links-title">Acceso Institucional</h4>
+                    <ul class="footer-links">
+                        <li class="footer-link-item"><a href="/">Acceso Docentes y Administrativos</a></li>
+                        <li class="footer-link-item"><a href="/">Portal de Padres y Tutores</a></li>
+                        <li class="footer-link-item"><a href="/">Registro de Cuenta para Padres</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="footer-links-title">Ubicación y Contacto</h4>
+                    <p style="font-size:0.9rem; line-height:1.6; margin-bottom:0.75rem;">
+                        <i class="fas fa-map-marker-alt" style="color:var(--gold-primary);"></i> Dr Te&#xF3;filo Ferry, La Romana, Rep&#xFA;blica Dominicana
+                    </p>
+                    <p style="font-size:0.9rem; line-height:1.6; margin-bottom:0.75rem;">
+                        <i class="fas fa-phone" style="color:#10b981;"></i> <a href="tel:809-550-6292" style="color:inherit; text-decoration:none;">809-550-6292</a>
+                    </p>
+                    <p style="font-size:0.9rem; line-height:1.6; margin-bottom:0.75rem;">
+                        <i class="fas fa-envelope" style="color:#38bdf8;"></i> <a href="mailto:contacto@arcadecristo.edu.do" style="color:inherit; text-decoration:none;">contacto@arcadecristo.edu.do</a>
+                    </p>
+                    <p style="font-size:0.9rem; line-height:1.6;">
+                        <i class="fas fa-clock" style="color:var(--gold-light);"></i> Lun - Vie: 7:30 AM - 4:00 PM
+                    </p>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <div>
+                    &copy; <span id="current-year"></span> Colegio Evang&#xE9;lico Arca de Cristo. Todos los derechos reservados.
+                </div>
+                <div style="display:flex; align-items:center; gap:16px;">
+                    <a href="/" style="color:var(--gold-light); text-decoration:none; font-weight:600;">
+                        <i class="fas fa-lock"></i> Iniciar Sesión
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ── MODAL LIGHTBOX PARA FOTOS ─────────────────────────── -->
+    <div class="modal-overlay" id="lightbox-modal" onclick="cerrarLightbox(event)">
+        <div class="lightbox-box" onclick="event.stopPropagation()">
+            <button class="btn-close-modal" onclick="cerrarLightboxDirecto()">&times;</button>
+            <div class="lightbox-img-wrap">
+                <img id="lightbox-img-element" src="" alt="Foto" class="lightbox-img" />
+            </div>
+            <div class="lightbox-details">
+                <span id="lightbox-category" class="gallery-badge" style="position:static; display:inline-block; margin-bottom:8px;"></span>
+                <h3 id="lightbox-title" style="font-family:'Cinzel',serif; font-size:1.3rem; color:var(--navy-dark); margin-bottom:6px;"></h3>
+                <p id="lightbox-desc" style="color:var(--text-muted); font-size:0.95rem;"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── MODAL DETALLE DE ACTIVIDAD ────────────────────────── -->
+    <div class="modal-overlay" id="actividad-modal" onclick="cerrarModalActividad(event)">
+        <div class="lightbox-box" onclick="event.stopPropagation()" style="max-width:700px;">
+            <button class="btn-close-modal" onclick="cerrarModalActividadDirecto()">&times;</button>
+            <div class="lightbox-img-wrap" style="height:260px;">
+                <img id="act-modal-img" src="" alt="Actividad" style="width:100%; height:100%; object-fit:cover;" />
+            </div>
+            <div class="lightbox-details">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span id="act-modal-cat" class="activity-badge" style="position:static; display:inline-block;"></span>
+                    <small id="act-modal-fecha" style="color:var(--text-soft); font-weight:600;"></small>
+                </div>
+                <h3 id="act-modal-title" style="font-family:'Cinzel',serif; font-size:1.35rem; color:var(--navy-dark); margin-bottom:12px;"></h3>
+                <div id="act-modal-content" style="color:var(--text-dark); font-size:0.95rem; line-height:1.7; max-height:260px; overflow-y:auto;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('current-year').textContent = new Date().getFullYear();
+
+        async function handleAdmissionSubmit(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-adm-submit');
+            const errBox = document.getElementById('admision-error');
+            errBox.style.display = 'none';
+
+            const nombre = document.getElementById('adm-nombre').value.trim();
+            const telefono = document.getElementById('adm-telefono').value.trim();
+            const email = document.getElementById('adm-email').value.trim();
+            const nivel = document.getElementById('adm-nivel').value;
+            const comentario = document.getElementById('adm-comentario').value.trim();
+
+            if (!nombre || !telefono) {
+                errBox.textContent = 'Por favor complete su nombre y número de teléfono o WhatsApp.';
+                errBox.style.display = 'block';
+                return;
+            }
+
+            const originalBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Enviando solicitud...</span>';
+
+            try {
+                const response = await fetch('/Portal/EnviarSolicitudAdmision', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        nombrePadre: nombre,
+                        telefono: telefono,
+                        email: email,
+                        nivelInteres: nivel,
+                        comentario: comentario
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    document.getElementById('form-admision').style.display = 'none';
+                    document.getElementById('admision-success').style.display = 'block';
+                } else {
+                    errBox.textContent = result.message || 'No fue posible registrar la solicitud. Por favor intente de nuevo o comuníquese por WhatsApp.';
+                    errBox.style.display = 'block';
+                    btn.disabled = false;
+                    btn.innerHTML = originalBtnHtml;
+                }
+            } catch (err) {
+                console.error('Error enviando solicitud:', err);
+                const textoWa = 'Hola, solicito información sobre las admisiones en el Colegio Evangélico Arca de Cristo. Nombre: ' + nombre + ' | Teléfono: ' + telefono + ' | Nivel: ' + nivel + (comentario ? ' | Comentario: ' + comentario : '');
+                window.open('https://wa.me/18095506292?text=' + encodeURIComponent(textoWa), '_blank');
+                errBox.textContent = 'Ocurrió un error al enviar su solicitud. Por favor verifique su conexión o escríbanos por WhatsApp.';
+                errBox.style.display = 'block';
+                btn.disabled = false;
+                btn.innerHTML = originalBtnHtml;
+            }
+        }
+
+        // Filtrado dinámico de galería
+        function filtrarGaleria(categoria, btn) {
+            const buttons = document.querySelectorAll('.filter-btn');
+            buttons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const cards = document.querySelectorAll('#gallery-container .gallery-card');
+            cards.forEach(card => {
+                const cat = card.getAttribute('data-category');
+                if (categoria === 'todas' || cat === categoria) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Lightbox para fotos
+        function abrirLightbox(url, titulo, cat, desc) {
+            document.getElementById('lightbox-img-element').src = url;
+            document.getElementById('lightbox-title').textContent = titulo;
+            document.getElementById('lightbox-category').textContent = cat;
+            document.getElementById('lightbox-desc').textContent = desc || '';
+            document.getElementById('lightbox-modal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function cerrarLightbox(e) {
+            if (e.target.id === 'lightbox-modal') {
+                cerrarLightboxDirecto();
+            }
+        }
+
+        function cerrarLightboxDirecto() {
+            document.getElementById('lightbox-modal').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        // Modal de actividad
+        function abrirDetalleActividad(titulo, cat, fecha, img, contenido) {
+            document.getElementById('act-modal-img').src = img;
+            document.getElementById('act-modal-title').textContent = titulo;
+            document.getElementById('act-modal-cat').textContent = cat;
+            document.getElementById('act-modal-fecha').textContent = fecha;
+            
+            // Decodificar contenido si viene codificado
+            const doc = new DOMParser().parseFromString(contenido, 'text/html');
+            document.getElementById('act-modal-content').innerHTML = doc.body.textContent || contenido;
+
+            document.getElementById('actividad-modal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function cerrarModalActividad(e) {
+            if (e.target.id === 'actividad-modal') {
+                cerrarModalActividadDirecto();
+            }
+        }
+
+        function cerrarModalActividadDirecto() {
+            document.getElementById('actividad-modal').classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        // Cerrar con Escape
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                cerrarLightboxDirecto();
+                cerrarModalActividadDirecto();
+            }
+        });
+    </script>
+</body>
+</html>
