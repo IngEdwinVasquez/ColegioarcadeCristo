@@ -88,10 +88,6 @@ function planFallbackHtml(params: {
   minerd: FragmentoPlanFuente[]
   docentes: FragmentoPlanFuente[]
 }): string {
-  const minerdLista = params.minerd.slice(0, 12)
-  const docentesLista = params.docentes.slice(0, 12)
-  const extractosMinerd = minerdLista.map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 240))}</li>`).join('')
-  const extractosDocentes = docentesLista.map((f) => `<li><strong>${escapeHtml(f.documento)}</strong> (${escapeHtml(f.ubicacion)}): ${escapeHtml(f.texto.slice(0, 240))}</li>`).join('')
   const periodos = ['Período I', 'Período II', 'Período III', 'Período IV']
   const filas = periodos.map((p) => `<tr><td>${p}</td><td>Competencias específicas de ${escapeHtml(params.asignatura)} para ${escapeHtml(p)} según el Diseño Curricular MINERD.</td><td>Indicadores de logro de ${escapeHtml(params.asignatura)} para ${escapeHtml(p)}.</td><td>Contenidos claves de ${escapeHtml(params.asignatura)} correspondientes a ${escapeHtml(p)}.</td></tr>`).join('')
   return `<h1>Planificación general del curso · ${escapeHtml(params.asignatura)}</h1>
@@ -115,10 +111,8 @@ ${params.espInfo ? `<p><strong>Especificaciones del registro de grado:</strong><
 <ul><li>Recursos del entorno, materiales impresos y recursos digitales.</li><li>Libro Abierto del MINERD, videos, organizadores gráficos y recursos TIC.</li></ul>
 <h2>8. Evaluación</h2>
 <ul><li>Evaluación diagnóstica, formativa y sumativa.</li><li>Técnicas e instrumentos: observación, rúbricas, listas de cotejo, portafolio y pruebas escritas.</li><li>Criterios de evaluación alineados a los indicadores de logro.</li></ul>
-<h2>9. Mejoras sugeridas a partir del histórico (Documentos Docentes)</h2>
-<ul>${extractosDocentes || `<li>Reforzar la planificación por período, la retroalimentación oportuna y el uso de evidencias de aprendizaje.</li>`}</ul>
-<h2>10. Referencias y base normativa MINERD</h2>
-<ul>${extractosMinerd || `<li>Diseño Curricular del Nivel ${escapeHtml(params.curso)} - MINERD.</li>`}</ul>`
+<h2>9. Orientaciones de mejora</h2>
+<ul><li>Reforzar la planificación por período, la retroalimentación oportuna y el uso de evidencias de aprendizaje.</li><li>Integrar de forma sistemática los recursos, actividades y mejoras identificadas en el acompañamiento previo.</li></ul>`
 }
 function RefImage({ fileRef, style, className, alt }: { fileRef?: string; style?: React.CSSProperties; className?: string; alt?: string }) {
   const [src, setSrc] = useState('')
@@ -758,7 +752,6 @@ Debe contener, en este orden, los siguientes apartados:
 7. Estrategias y técnicas de enseñanza-aprendizaje.
 8. Recursos y materiales.
 9. Evaluación (técnicas e instrumentos, criterios).
-10. Bibliografía / referencias.
 
 Información del Registro de Grado (úsala como base principal, especialmente las especificaciones curriculares de "${asignatura}"):
 ${regInfo}
@@ -766,19 +759,19 @@ Especificaciones curriculares registradas por período:
 ${espInfo}
 ${template ? `Estructura de referencia (documento modelo del curso):\n"""${template}"""` : 'No existe una planificación Modelo subida para este curso. Crea la planificación con el diseño y la estructura que mejor se ajusten a los estándares del MINERD para esta asignatura y nivel, siguiendo el Diseño Curricular y los apartados indicados.'}
 ${(draft.planRefDocs ?? []).length ? `Documentos de referencia proporcionados por el docente (úsalos como contenido base):\n${(draft.planRefDocs ?? []).map((d) => `- ${d.name}: ${(d.text ?? '').slice(0, 3000)}`).join('\n')}` : ''}
-${fuentesMinerdTexto ? `FRAGMENTOS DE DOCUMENTOS MINERD (fuente normativa y curricular prioritaria para la planificación de "${asignatura}", curso ${draft.curso}, año escolar ${anioVigente}; intégralos como base principal y cita su procedencia):\n"""${fuentesMinerdTexto}"""` : ''}
+${fuentesMinerdTexto ? `FRAGMENTOS DE DOCUMENTOS MINERD (fuente normativa y curricular prioritaria para la planificación de "${asignatura}", curso ${draft.curso}, año escolar ${anioVigente}; úsalos internamente como base principal del contenido, pero NO los cites ni crees secciones de fuentes o referencias en el documento):\n"""${fuentesMinerdTexto}"""` : ''}
 ${fuentesDocentesTexto ? `FRAGMENTOS DE DOCUMENTOS DOCENTES (información histórica de lo realizado hasta el momento en esta asignatura/curso; úsalos como base de reflexión para identificar fortalezas, debilidades y sugerir mejoras concretas que deben quedar incorporadas en esta nueva planificación):\n"""${fuentesDocentesTexto}"""` : ''}
 ${promptExtra ? `PROMPT / INDICACIONES ADICIONALES DEL DOCENTE (prioritarias, aplícalas): ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa el documento modelo "${modelo.planTemplateName}" como referencia de diseño y estructura.` : ''}
-Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE el documento en texto estructurado con títulos numerados, tablas con columnas separadas por | y listas con guiones. No uses HTML ni markdown.`
+Si falta información, complétala según el Diseño Curricular del MINERD para ese grado y asignatura, integrándola coherentemente con lo registrado. Devuelve ÚNICAMENTE la planificación en texto estructurado con títulos numerados, tablas con columnas separadas por | y listas con guiones. No uses HTML ni markdown. No incluyas secciones de referencias, bibliografía, bases formativas ni fuentes consultadas; solo la planificación.`
       setPlanIaError('')
-      const compactPrompt = `Redacta la planificación general del curso de "${asignatura}" para ${draft.curso}, año escolar ${anioVigente}, en texto estructurado con estas secciones: presentación, competencias, tabla por período, contenidos, estrategias, evaluación y referencias.
+      const compactPrompt = `Redacta la planificación general del curso de "${asignatura}" para ${draft.curso}, año escolar ${anioVigente}, solo con las secciones: presentación, competencias, tabla por período, contenidos, estrategias y evaluación. No incluyas referencias, bibliografía, bases formativas ni fuentes consultadas.
 ${promptExtra ? `Indicaciones del docente: ${promptExtra}` : ''}
 ${modelo?.planTemplateName ? `Usa como referencia de diseño el documento modelo "${modelo.planTemplateName}".` : 'No hay planificación Modelo: usa el diseño y estructura que mejor se ajusten a los estándares del MINERD para esta asignatura y nivel.'}
 ${fuentesMinerdTexto ? `Base normativa/curricular MINERD:\n"""${fuentesMinerdTexto.slice(0, 3500)}"""` : ''}
 ${fuentesDocentesTexto ? `Histórico de Documentos Docentes para reflexionar y proponer mejoras:\n"""${fuentesDocentesTexto.slice(0, 2200)}"""` : ''}
 Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
-      const simplePrompt = `Redacta una planificación general del curso de ${asignatura} para ${draft.curso} con estas secciones: presentación, competencias, tabla por período, contenidos, estrategias, evaluación y referencias. Incluye mejoras sugeridas a partir del histórico de Documentos Docentes. Devuelve solo texto estructurado.`
+      const simplePrompt = `Redacta una planificación general del curso de ${asignatura} para ${draft.curso} con estas secciones: presentación, competencias, tabla por período, contenidos, estrategias y evaluación. Incluye mejoras sugeridas a partir del histórico de Documentos Docentes. Devuelve solo texto estructurado, solo la planificación, sin referencias ni fuentes.`
       const pedirIA = async (userPrompt: string, maxTokens: number) => aiChat([
         { role: 'system', content: 'Asistente curricular MINERD. Devuelve únicamente el documento en texto estructurado, sin HTML ni markdown.' },
         { role: 'user', content: userPrompt },
@@ -804,7 +797,7 @@ Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
         const secciones = [
           `Redacta para la planificación general del curso de ${asignatura} (${draft.curso}, ${anioVigente}) las secciones: 1. Presentación, 2. Competencias fundamentales y 3. Propósito general. Devuelve texto estructurado, sin HTML ni markdown.${promptExtra ? ` Indicaciones: ${promptExtra}` : ''}${fuentesMinerdTexto ? ` Contexto MINERD: ${fuentesMinerdTexto.slice(0, 1300)}` : ''}`,
           `Redacta la especificación curricular por períodos (Período I, II, III y IV) para la asignatura ${asignatura} de ${draft.curso}: una tabla en texto con columnas Período | Competencias Específicas | Indicadores de Logro | Contenidos Claves.${espInfo ? ` Especificaciones del registro: ${espInfo.slice(0, 700)}` : ''}${fuentesMinerdTexto ? ` Contexto MINERD: ${fuentesMinerdTexto.slice(0, 1000)}` : ''}`,
-          `Redacta las secciones de contenidos por período, estrategias de enseñanza-aprendizaje, recursos, evaluación y referencias para la planificación general de ${asignatura} en ${draft.curso}. Incluye mejoras sugeridas a partir del histórico: ${fuentesDocentesTexto.slice(0, 1200)}. Devuelve texto estructurado, sin HTML ni markdown.`,
+          `Redacta las secciones de contenidos por período, estrategias de enseñanza-aprendizaje, recursos y evaluación para la planificación general de ${asignatura} en ${draft.curso}. Incluye mejoras sugeridas a partir del histórico: ${fuentesDocentesTexto.slice(0, 1200)}. Devuelve texto estructurado, sin HTML ni markdown, solo la planificación, sin referencias ni fuentes.`,
         ]
         const partes: string[] = []
         for (const sp of secciones) {
@@ -825,10 +818,9 @@ Devuelve solo el documento en texto estructurado, sin HTML ni markdown.`
           minerd: fuentesMinerd, docentes: fuentesDocentes,
         })
       }
-      const fuentesHtml = fuentesSeleccionadas.length
-        ? `<h2>Fuentes consultadas</h2><ul>${fuentesSeleccionadas.map((f) => `<li>${escapeHtml(f.origen)} · ${escapeHtml(f.documento)} · ${escapeHtml(f.ubicacion)} · ${escapeHtml(f.etiquetas)}</li>`).join('')}</ul>`
-        : ''
-      const limpio = fuentesHtml ? `${limpioBase}${fuentesHtml}` : limpioBase
+      const limpio = limpioBase
+        .replace(/<h[1-3][^>]*>\s*(?:\d+\.?\s*)?(?:Referencias|Bibliograf[ií]a|Fuentes consultadas|Base normativa[^<]*|Bases formativas)[\s\S]*?(?=<h[1-3]|$)/gi, '')
+        .trim()
       const titulo = `Planificación del curso · ${asignatura}`
       let planUrl = ''
       let planRef = ''
